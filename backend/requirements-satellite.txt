@@ -1,0 +1,2 @@
+# Optional: install only when connecting Sentinel-5P through Google Earth Engine.
+earthengine-api>=1.5.0,<2.0

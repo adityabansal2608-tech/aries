@@ -1,0 +1,30 @@
+/* AERIS theme tokens shared by the AERIS frontend and the separate NCR Demo workspace. */
+:root{--bg:#F5F2EB;--card:#FFFDF9;--surface:#FFFDF9;--ink:#1F1A14;--mut:#5C5245;--muted:#5C5245;--line:#E0D4C0;
+--brand:#0F766E;--brand2:#115E59;--nav:#134E4A;--navy:#134E4A;--teal:#0F766E;--mint:#CCFBF1;--amber:#D97706;
+--aeris-header:linear-gradient(135deg,#134E4A 0%,#0F766E 60%,#B45309 100%);--aeris-soft:#ECE5D8;--aeris-soft2:#E0D4C0}
+html,body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:var(--bg);color:var(--ink)}
+::selection{background:#FDE68A;color:#1F1A14}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:rgba(92,82,69,.32);border-radius:9999px}
+button:hover{filter:none}
+button.ghost,.ghost{background:var(--aeris-soft);color:var(--ink)}button.ghost:hover,.ghost:hover{background:var(--aeris-soft2)}
+.seg,.step{background:var(--aeris-soft)}.zpills button,.sub button{background:var(--aeris-soft);color:var(--ink)}
+.seg button{color:var(--ink)}.seg button.on,.zpills button.on,.sub button.on,.step.now{background:var(--brand);color:#fff}
+.card,.kpi,.toolbar,.slot,.cmp,.feed-card,.source-block{background:var(--card);border-color:var(--line);box-shadow:0 4px 20px -2px rgba(68,50,24,.07),0 1px 3px rgba(68,50,24,.04)}
+select,input[type=text],input[type=number],textarea,.filterbar input,.filterbar select{border-color:var(--line);background:#FFFDF9}
+.leaflet-container{background:#ECE5D8}
+/* Demo header + tabs (AERIS gradient header, pill tabs) */
+header#hdr,header{background:var(--aeris-header)}
+#tabs a{color:rgba(255,255,255,.85)}#tabs a:hover{background:rgba(255,255,255,.14);color:#fff}
+#tabs a.on{background:#FFFDF9;color:#1F1A14;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+header button{background:rgba(255,255,255,.15)}header button:hover{background:rgba(255,255,255,.25)}
+/* Live portal */
+.top{background:var(--aeris-header)}aside{background:#134E4A}
+.livehero{background:linear-gradient(135deg,#134E4A 0%,#0F766E 70%,#B45309 130%)}
+.nav button.on,.nav button.active{background:#FFFDF9;color:#1F1A14}
+/* Embedded inside the AERIS shell: drop VayuCommand chrome that AERIS already provides */
+.embed #hdr .brand,.embed #switchPortal,.embed #portalHome,.embed #logout,.embed #who,.embed #hdr .badge.demo{display:none!important}
+.embed #hdr{height:52px;border-radius:0;position:sticky;top:0}
+.embed .top{display:none}
+.embed .layout{min-height:100vh}
+.embed main{padding-top:12px}

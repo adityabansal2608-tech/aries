@@ -1,0 +1,9 @@
+# OPTIONAL SigLIP resident-photo analysis only; the main dashboard works without this extra package set.
+# CPU installation can be large (PyTorch + Transformers + model weights).
+transformers>=4.45,<5
+torch>=2.2,<3
+Pillow>=10,<13
+safetensors>=0.4,<1
+# Required by the SigLIP tokenizer (fixes "SiglipTokenizer requires the SentencePiece library")
+sentencepiece>=0.2,<1
+protobuf==7.36.2

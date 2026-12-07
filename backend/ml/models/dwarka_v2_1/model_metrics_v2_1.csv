@@ -1,0 +1,4 @@
+horizon_hours,train_rows_2024,test_rows_2025,baseline_mae,baseline_rmse,chosen_strategy,selected_model,blend_weight,v2_1_mae,v2_1_rmse,pure_model_test_mae,mae_improvement_vs_baseline
+24,8357,8278,29.302,58.111,blend,rf_log|season,0.9,25.345,43.222,25.554,3.957
+48,8325,8284,32.863,62.676,model,rf_log|season,1.0,29.167,45.962,29.167,3.696
+72,8304,8282,34.169,61.209,blend,rf_log|season,0.8,29.764,47.25,30.671,4.404

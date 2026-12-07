@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add("embed")</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VayuCommand · NCR Demo Portal</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#0f1f38;--mut:#64748b;--line:#e2e8f0;--brand:#0e7c75;--brand2:#12a39a;--nav:#0b1f3a;
+--low:#22c55e;--moderate:#eab308;--elevated:#f97316;--high:#ef4444;--severe:#7f1d1d}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:var(--brand);color:#fff;font-weight:600}
+button:hover{background:var(--brand2)}
+button.ghost{background:#e8eef6;color:var(--ink)}button.ghost:hover{background:#dbe5f1}
+button.danger{background:#dc2626}button.big{padding:12px 22px;font-size:16px}
+button:disabled{opacity:.5;cursor:not-allowed}
+select,input[type=text],input[type=number],textarea{border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#fff}
+header{background:var(--nav);color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px;height:56px;position:sticky;top:0;z-index:1200}
+.brand{font-weight:700;font-size:17px;white-space:nowrap}.brand small{display:block;font-weight:400;font-size:11px;color:#9fb4d1;margin-top:-2px}
+#tabs{display:flex;gap:4px;flex:1;overflow-x:auto}
+#tabs a{color:#bcd0ea;padding:8px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;font-weight:600}
+#tabs a:hover{background:#17335a;color:#fff}#tabs a.on{background:var(--brand);color:#fff}
+.hr{display:flex;gap:10px;align-items:center;white-space:nowrap}
+.badge{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.demo{background:#fde68a;color:#7c2d12}
+.who{font-size:13px;color:#cfe0f5}
+header button{padding:6px 12px;background:#17335a}header button:hover{background:#21457a}
+main{max-width:1500px;margin:0 auto;padding:16px}
+.page{display:none}.page.on{display:block}
+h2{margin:4px 0 12px;font-size:22px}h3{margin:0 0 8px}h4{margin:0 0 6px;color:var(--mut);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(15,31,56,.04)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-left:6px solid var(--line)}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.1}.kpi .l{color:var(--mut);font-size:13px}.kpi .s{font-size:13px;margin-top:2px}
+.toolbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.seg{display:inline-flex;background:#e8eef6;border-radius:10px;padding:3px}
+.seg button{background:transparent;color:var(--ink);padding:6px 14px}.seg button.on{background:var(--brand);color:#fff}
+.timebox{display:flex;align-items:center;gap:10px;flex:1;min-width:280px}
+.timebox input[type=range]{flex:1;accent-color:var(--brand)}.timebox b{min-width:150px;font-size:14px}
+.chips{display:flex;gap:12px;font-size:14px}.chips label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+.stage{position:relative;height:62vh;min-height:430px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0b1626}
+#map,#three{position:absolute;inset:0}
+#three[hidden],#map[hidden]{display:none}
+.legend{position:absolute;left:10px;bottom:10px;z-index:900;background:rgba(255,255,255,.93);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;gap:10px;flex-wrap:wrap;max-width:75%}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.livebadge{position:absolute;right:10px;top:10px;z-index:900;background:rgba(15,31,56,.85);color:#fff;border-radius:999px;padding:4px 12px;font-size:12px}
+.livebadge b{color:#4ade80}
+.ov{position:absolute;right:10px;bottom:10px;z-index:900;display:flex;gap:6px}.ov button{background:rgba(15,31,56,.85);padding:5px 10px;font-size:12px}
+.tip3{position:absolute;pointer-events:none;background:rgba(15,31,56,.92);color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;display:none;z-index:5;white-space:nowrap}
+.nolib{color:#e2e8f0;padding:30px;text-align:center}
+.side h3{display:flex;justify-content:space-between;align-items:center}
+.pm{font-size:44px;font-weight:800;line-height:1}.pm small{font-size:14px;font-weight:500;color:var(--mut)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;color:#fff;font-size:12px;font-weight:700;vertical-align:middle}
+.alerts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.alert{border-radius:12px;padding:10px 14px;background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;font-size:14px}
+.alert.ok{background:#f0fdf4;border-color:#bbf7d0;color:#14532d}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.step{flex:1;min-width:130px;padding:8px 10px;border-radius:10px;background:#e8eef6;color:var(--mut);font-size:13px;font-weight:600}
+.step.done{background:#d1fae5;color:#065f46}.step.now{background:var(--brand);color:#fff}
+.zpills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.zpills button{background:#e8eef6;color:var(--ink);padding:5px 11px}.zpills button.on{background:var(--brand);color:#fff}
+.sub{display:flex;gap:6px;margin-bottom:12px}.sub button{background:#e8eef6;color:var(--ink)}.sub button.on{background:var(--brand);color:#fff}
+details{margin:8px 0}summary{cursor:pointer;color:var(--brand);font-weight:600}
+.muted{color:var(--mut)}small{color:var(--mut)}
+.login{max-width:560px;margin:8vh auto}.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.role{border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:#fff;text-align:left;color:var(--ink);font-weight:400}
+.role:hover{border-color:var(--brand);background:#f0fdfa}.role b{display:block;font-size:15px}.role span{color:var(--mut);font-size:13px}
+#toast{position:fixed;right:16px;bottom:16px;background:#0f1f38;color:#fff;padding:10px 16px;border-radius:10px;display:none;max-width:380px;z-index:3000}
+#help{position:fixed;inset:0;background:rgba(15,31,56,.55);display:none;align-items:center;justify-content:center;z-index:2500}
+#help .box{background:#fff;border-radius:16px;padding:22px 26px;max-width:520px;margin:16px}
+#help li{margin:6px 0}
+.wtip{background:rgba(255,255,255,.92);border:0;box-shadow:0 1px 4px rgba(0,0,0,.3);font-weight:700;font-size:12px;padding:1px 6px}
+.fence-active{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-14}}
+.repin{font-size:22px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+@media(max-width:1000px){.mapgrid{grid-template-columns:1fr}.two{grid-template-columns:1fr}.who{display:none}}
+@media(max-width:600px){main{padding:10px}.roles{grid-template-columns:1fr}.brand small{display:none}}
+
+/* ---- resident (citizen) view ---- */
+.aqihero{border-radius:18px;padding:22px 20px;color:#fff;margin-bottom:14px}
+.aqihero .big{font-size:64px;font-weight:800;line-height:1}.aqihero .cat{font-size:20px;font-weight:700;margin-top:4px}
+.aqihero p{margin:10px 0 0;font-size:15px;opacity:.95}.aqihero small{opacity:.85;color:#fff}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;border-top:5px solid var(--line)}
+.slot .t{color:var(--mut);font-size:13px}.slot .a{font-size:26px;font-weight:800}.slot .c{font-size:12px;font-weight:700}
+.tracker{display:flex;margin:12px 0 6px}.tracker div{flex:1;text-align:center;font-size:12px;color:var(--mut);position:relative;padding-top:20px}
+.tracker div:before{content:"";position:absolute;top:4px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#cbd5e1;z-index:2}
+.tracker div:after{content:"";position:absolute;top:9px;left:-50%;width:100%;height:3px;background:#cbd5e1;z-index:1}
+.tracker div:first-child:after{display:none}
+.tracker div.done{color:#065f46;font-weight:600}.tracker div.done:before,.tracker div.done:after{background:var(--brand2)}
+.cmp{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fff}
+.cmp .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+.cmp .log{font-size:13px;color:var(--mut);margin-top:6px}
+.cta{display:inline-block;margin-top:12px;background:#fff;color:var(--ink);border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}
+.badge.csvmode{background:#d1fae5;color:#065f46}.sourcecard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}.sourcecard summary{color:var(--ink)}.sourcecard p{font-size:14px}.card .alert{margin:10px 0}input[type=checkbox]{accent-color:var(--brand)}
+
+/* AQI hero ring: draw-in + alert pulse when the air is very poor (red) */
+.aqihero{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.aqihero .hx{flex:1;min-width:200px}
+.dring{position:relative;width:118px;height:118px;flex:none;display:flex;align-items:center;justify-content:center}
+.dring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.dring .tr{stroke:rgba(255,255,255,.28)}
+.dring .ar{stroke:#fff;stroke-dasharray:276.46;stroke-dashoffset:var(--off);animation:dDraw 1.4s cubic-bezier(.22,1,.36,1) both}
+@keyframes dDraw{from{stroke-dashoffset:276.46}to{stroke-dashoffset:var(--off)}}
+.dring .big{font-size:38px;position:relative}
+.dring .rip{position:absolute;inset:0;border-radius:50%;border:2px solid #fff;opacity:0;animation:dRip 2s ease-out infinite}.dring .rip.r2{animation-delay:1s}
+@keyframes dRip{0%{transform:scale(.92);opacity:.7}100%{transform:scale(1.45);opacity:0}}
+.dring.sev3 svg,.dring.sev4 svg{animation:dGlow 1.4s ease-in-out infinite}.dring.sev4 svg,.dring.sev4 .rip{animation-duration:.9s}
+@keyframes dGlow{0%,100%{filter:drop-shadow(0 0 2px #fff)}50%{filter:drop-shadow(0 0 10px #fff)}}
+.dring.sev0 .rip,.dring.sev1 .rip,.dring.sev2 .rip{display:none}
+.dring .bang{position:absolute;top:-4px;right:-4px;width:24px;height:24px;border-radius:50%;background:#fff;color:#b91c1c;font:900 15px/24px system-ui;text-align:center;animation:dBang 1.2s ease-out infinite}
+@keyframes dBang{0%{box-shadow:0 0 0 0 rgba(255,255,255,.8)}100%{box-shadow:0 0 0 12px rgba(255,255,255,0)}}
+.aqihero.alert{animation:dHero 1.8s ease-in-out infinite}
+@keyframes dHero{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.0)}50%{box-shadow:0 0 0 6px rgba(220,38,38,.35)}}
+@media (prefers-reduced-motion:reduce){.dring .rip,.dring .bang,.aqihero.alert,.dring svg{animation:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/aeris-theme.css"><script src="/assets/vc-progress.js"></script>
+</head>
+<body>
+<header id="hdr" style="display:none">
+  <div class="brand">VayuCommand <span style="font-size:10px;color:#fcd34d">DEMO PORTAL</span><small>Offline · Simulated NCR command centre</small></div>
+  <nav id="tabs"></nav>
+  <div class="hr"><span class="badge demo">OFFLINE · DEMO DATA</span><span class="who" id="who"></span><button id="switchPortal" onclick="switchToAeris()">Back to AERIS Workspace ↗</button><button id="portalHome" onclick="openWorkspaceSelector()">All Portals</button><button id="helpbtn" title="How to read this">?</button><button id="logout">Sign out</button></div>
+</header>
+
+<main>
+  <section id="pg-login" class="page"></section>
+
+  <section id="pg-map" class="page">
+    <div class="kpis" id="kpis"></div>
+    <div class="toolbar">
+      <div class="seg" id="viewseg"><button data-v="2d" class="on">🗺️ Live map</button><button data-v="3d">🧊 3D fence view</button></div>
+      <div class="timebox"><button id="play" class="ghost" title="Play the forecast">▶</button><input type="range" id="tslider" min="0" max="72" step="1" value="0"><b id="tlabel">Now</b></div>
+      <div class="chips"><label><input type="checkbox" id="lSens" checked>Sensors</label><label><input type="checkbox" id="lRep" checked>Citizen reports</label><label><input type="checkbox" id="lFence" checked>Geofences</label></div>
+    </div>
+    <div class="mapgrid">
+      <div class="stage">
+        <div id="map"></div>
+        <div id="three" hidden></div>
+        <div class="tip3" id="tip3"></div>
+        <div class="livebadge" id="live"></div>
+        <div class="ov" id="ov3" style="display:none"><button id="camReset">Reset view</button><button id="camTop">Top view</button><button id="camSpin">Auto-rotate</button></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <aside class="card side" id="side"><p class="muted">Click a ward on the map.</p></aside>
+    </div>
+    <div class="alerts" id="alerts"></div>
+  </section>
+
+  <section id="pg-other" class="page"></section>
+</main>
+
+<div id="toast"></div>
+<div id="help"><div class="box">
+  <h3>How to read this page</h3>
+  <ul>
+    <li><b>Colours</b> show PM2.5 air pollution: green is good, orange is poor, red is very poor.</li>
+    <li><b>Time slider</b> moves from now up to 72 hours ahead. Press ▶ to watch the forecast play.</li>
+    <li><b>Geofences</b> are dashed borders around wards. A fence turns red and moves when the ward is forecast to be <i>very poor</i>. Sensors and citizen reports inside a red fence are counted at the bottom.</li>
+    <li><b>3D fence view</b>: taller blocks mean more pollution. Drag to rotate, scroll to zoom, click a block to select it.</li>
+    <li>Everything in this portal is <b>synthetic demo data</b> on a real OpenStreetMap background. The ward shapes are not official boundaries.</li>
+  </ul>
+  <button id="helpok">Got it</button>
+</div></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+<script>
+/* ============================== basics ============================== */
+const $=(s,e=document)=>e.querySelector(s);
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let TOK=store.get('vt'),USER=null,META=null,GEO=null,PAGE='map',ZONE='Z03',SYS='sensors',T=0,VIEW='2d';
+// Demo Portal is intentionally isolated from the API-driven Live Intelligence Portal.
+let FC={},SNAP={},SENS=[],REPS=[];
+const STAFF_TABS=[['map','🗺️ Map & 3D'],['forecast','📈 Forecast'],['actions','🛠️ Actions'],['reports','📣 Reports'],['system','⚙️ Network & settings']];
+const RES_TABS=[['home','🏠 Air today'],['complaints','📣 Complaints']];
+const TABS_BY={
+ admin:STAFF_TABS,
+ officer:[['map','🗺️ Map & 3D'],['forecast','📈 Forecast'],['actions','🛠️ Actions'],['reports','📣 Complaints'],['system','📡 Sensors & impact']],
+ inspector:[['tasks','🧰 My tasks'],['reports','📣 Complaints'],['map','🗺️ Area map']],
+ citizen:RES_TABS};
+const ROLE_NAME={admin:'Administrator',officer:'Zonal officer',inspector:'Field inspector',citizen:'Resident'};
+const SUBTITLE={admin:'Delhi NCR air-quality control room',officer:'Zonal officer desk',inspector:'Field work',citizen:'Air quality for residents'};
+const HELP={
+ officer:'<h3>Your demo desk</h3><ul><li><b>Map & 3D</b>: illustrative simulated ward view.</li><li><b>Forecast</b>: synthetic demonstration forecast and likely causes.</li><li><b>Actions</b>: create a plan, approve it, and approve field proof sent by inspectors.</li><li><b>Complaints</b>: check, assign and close resident complaints.</li><li><b>Sensors & impact</b>: simulated network health and action impact.</li><li>Use <b>Back to AERIS Workspace</b> for regional live observations, forecasts and officer tools inside Commander.</li></ul>',
+ inspector:'<h3>Your work</h3><ul><li><b>My tasks</b>: accept a task, start it, then submit before/after photos from the site.</li><li><b>Complaints</b>: check new complaints on site and mark them resolved when done.</li><li><b>Area map</b>: where the air is bad and where complaints are.</li></ul>',
+ citizen:'<h3>How to read this</h3><ul><li><b>AQI</b> is the Air Quality Index. Lower is better: 0 to 50 is good, 300 or more is very poor.</li><li><b>Expected AQI</b> shows how the air in your area is likely to be later today and in the next 3 days.</li><li><b>Complaints</b>: tell us about burning garbage, dust or other problems and track what happens next.</li><li>All numbers here are <b>demo data</b>.</li></ul>'};
+let INSPECTORS=[];
+let TABS=STAFF_TABS;
+const can=k=>TABS.some(t=>t[0]===k);
+const isRes=()=>USER&&USER.role==='citizen';
+/* Indian AQI from PM2.5 (CPCB breakpoints) */
+const AQI_BP=[[0,30,0,50],[30,60,51,100],[60,90,101,200],[90,120,201,300],[120,250,301,400],[250,500,401,500]];
+const AQI_CAT=[[50,'Good','#16a34a','Air is clean. Enjoy your day outdoors.'],[100,'Satisfactory','#65a30d','Fine for most people. Very sensitive people may feel mild discomfort.'],[200,'Moderate','#d97706','Children, older adults and people with asthma or heart problems should limit long time outdoors.'],[300,'Poor','#ea580c','Avoid long outdoor activity. Keep windows closed and wear a mask outside.'],[400,'Very poor','#dc2626','Stay indoors as much as you can. Wear an N95 mask if you must go out.'],[9999,'Severe','#7f1d1d','Health emergency. Stay indoors and avoid all outdoor exercise.']];
+const toAQI=pm=>{pm=Math.max(0,+pm||0);for(const[lo,hi,a,b]of AQI_BP)if(pm<=hi||hi===500)return Math.round(a+(Math.min(pm,hi)-lo)*(b-a)/(hi-lo));return 500};
+const aqiInfo=pm=>{const a=toAQI(pm),c=AQI_CAT.find(x=>a<=x[0]);return{aqi:a,name:c[1],col:c[2],tip:c[3]}};
+
+const RW={low:'Good',moderate:'Moderate',elevated:'Poor',high:'Very poor',severe:'Severe'};
+const RC={low:'#22c55e',moderate:'#eab308',elevated:'#f97316',high:'#ef4444',severe:'#7f1d1d'};
+const ADVICE={low:'Air is fine here. No action needed.',moderate:'Acceptable air. Sensitive people may want to take it easy.',
+ elevated:'Poor air. Check dust and traffic sources soon.',high:'Very poor air. An action plan is recommended.',severe:'Severe air. Act now and warn residents.'};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const pretty=(v,d=0)=>{if(v==null||v==='')return '—';if(typeof v==='boolean')return v?'Yes':'No';if(typeof v!=='object')return esc(v);
+ if(Array.isArray(v))return v.length?(v.every(x=>x==null||typeof x!=='object')?esc(v.join(', ')):v.map(x=>'<div style="margin:3px 0;padding:4px 6px;background:rgba(0,0,0,.05);border-radius:6px">'+pretty(x,d+1)+'</div>').join('')):'None';
+ const k=Object.keys(v);if(!k.length)return 'None';if(d>3)return k.length+' fields';
+ return '<div style="font-size:12px;display:grid;grid-template-columns:max-content 1fr;gap:2px 10px">'+k.map(x=>'<b>'+esc(x.replace(/_/g,' '))+'</b><span>'+pretty(v[x],d+1)+'</span>').join('')+'</div>'};
+const f0=x=>x==null?'-':Math.round(+x),f1=x=>x==null?'-':(+x).toFixed(1);
+const riskOf=v=>{const t=META.thresholds;return v>=t.severe?'severe':v>=t.high?'high':v>=t.elevated?'elevated':v>=t.moderate?'moderate':'low'};
+const pill=r=>`<span class="pill" style="background:${RC[r]}">${RW[r]}</span>`;
+const zn=z=>(META.zones_by_id[z]?.name||z).replace('Demo ','');
+const TINY='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',4000)}
+async function api(p,m='GET',b){
+  const r=await fetch('/api'+p,{method:m,headers:{'Content-Type':'application/json',...(TOK?{Authorization:'Bearer '+TOK}:{})},body:b===undefined?undefined:JSON.stringify(b)});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const msg=(j&&(j.error||j.message||j.detail))||r.statusText;const s=typeof msg=='string'?msg:(Array.isArray(msg)?msg.map(x=>(x&&(x.msg||x.message))||String(x)).join('; '):((msg&&(msg.message||msg.msg))||'Request failed'));toast(s);throw new Error(s)}
+  return j}
+async function act(p,b,m='POST',ok){try{await api(p,m,b);if(ok)toast(ok);await refresh()}catch(e){}}
+const zcenter=z=>{const f=GEO.features.find(f=>f.properties.zone_id==z),r=f.geometry.coordinates[0].slice(0,6);return[r.reduce((a,p)=>a+p[1],0)/6,r.reduce((a,p)=>a+p[0],0)/6]};
+const valAt=(z,t)=>FC[z]?FC[z].pred[t]:(SNAP[z]?SNAP[z].pm25:0);
+const clockAt=t=>{const d=new Date(META.now_iso);d.setHours(d.getHours()+t);return d.toLocaleString([], {weekday:'short',hour:'2-digit',minute:'2-digit'})};
+
+/* ============================== shell / routing ============================== */
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='pg-'+id))}
+function buildTabs(){$('#tabs').innerHTML=TABS.map(([k,n])=>`<a data-k="${k}" class="${k==PAGE?'on':''}" onclick="go('${k}')">${n}</a>`).join('')}
+function go(k,z){if(!can(k))return;if(z)ZONE=z;PAGE=k;buildTabs();refresh()}
+async function refresh(){
+  if(!TOK||!META)return;
+  try{
+    if(PAGE==='map'){showPage('map');await loadLive();}
+    else{showPage('other');$('#pg-other').innerHTML='<p class="muted">Loading…</p>';META=Object.assign(await api('/meta'),{zones_by_id:META.zones_by_id});
+      $('#pg-other').innerHTML=await PAGES[PAGE]()}
+  }catch(e){if(PAGE!=='map')$('#pg-other').innerHTML=`<div class="card">Could not load this page: ${esc(e.message)}</div>`;console.error(e)}
+}
+function logout(){if(window.top!==window){window.parent.postMessage({vc:'logout'},location.origin);return}store.set('vt','');location.href='/'}
+function switchToAeris(){if(window.top!==window){window.parent.postMessage({vc:'switchAeris'},location.origin);return}location.href='/aeris'}
+function openWorkspaceSelector(){if(window.top!==window){window.parent.postMessage({vc:'openWorkspaces'},location.origin);return}location.href='/portals'}
+async function boot(){
+  META=await api('/meta');META.zones_by_id=Object.fromEntries(META.zones.map(z=>[z.id,z]));
+  GEO=await api('/zones/geojson');USER=await api('/auth/me');
+  $('#hdr').style.display='flex';$('#who').textContent=USER.full_name;
+  if(USER.role!=='citizen'){try{INSPECTORS=(await api('/auth/demo-accounts')).filter(u=>u.role==='inspector')}catch(e){}}
+  const baseTabs=TABS_BY[USER.role]||RES_TABS;TABS=baseTabs;PAGE=TABS[0][0];
+  $('.brand small').textContent='Offline · Simulated NCR command centre';
+  $('#who').textContent=USER.full_name+' · '+(ROLE_NAME[USER.role]||USER.role);
+  $('#viewseg').style.display=['admin','officer'].includes(USER.role)?'':'none';
+  $('#switchPortal').style.display='';
+  if(HELP[USER.role]){$('#help .box').innerHTML=HELP[USER.role]+'<button id="helpok2">Got it</button>';$('#helpok2').onclick=()=>$('#help').style.display='none'}
+  buildTabs();
+  if(USER.role==='admin'&&!store.get('vh')){$('#help').style.display='flex';store.set('vh','1')}
+  await refresh();
+}
+
+/* ============================== live data ============================== */
+let lastLoad=0;
+async function loadLive(silent){
+  const [m,fc,zs,se,re]=await Promise.all([api('/meta'),api('/forecast'),api('/zones'),api('/sensors'),api('/reports').catch(()=>[])]);
+  META=Object.assign(m,{zones_by_id:META.zones_by_id});FC=fc;SNAP=Object.fromEntries(zs.map(s=>[s.zone_id,s]));SENS=se;
+  REPS=(re||[]).filter(r=>typeof r.lat=='number'&&typeof r.lon=='number'&&r.status!=='resolved');
+  buildFences();ensureMap();rebuildMarkers();updateMap();if(S3.ready){rebuildMarkers3D();update3D()}
+  renderKPIs();renderSide();renderAlerts();renderLegend();
+  $('#live').innerHTML=`<b>●</b> Live · updated ${new Date().toLocaleTimeString()}`;lastLoad=Date.now();
+  setTimeout(()=>{if(MAP)MAP.invalidateSize()},50);
+}
+setInterval(()=>{if(PAGE==='map'&&TOK&&META&&!document.hidden)loadLive(true).catch(()=>{})},20000);
+
+/* ============================== geofences (Turf.js) ============================== */
+let FENCE={};
+function buildFences(){
+  FENCE={};if(!GEO)return;
+  for(const f of GEO.features){
+    const z=f.properties.zone_id;
+    try{
+      if(window.turf){const b=turf.buffer(turf.polygon(f.geometry.coordinates),0.25,{units:'kilometers',steps:2});FENCE[z]={ring:b.geometry.coordinates[0],poly:b}}
+      else{const c=zcenter(z),k=1.25;FENCE[z]={ring:f.geometry.coordinates[0].map(p=>[c[1]+(p[0]-c[1])*k,c[0]+(p[1]-c[0])*k]),poly:null}}
+    }catch(e){console.warn('fence',z,e)}
+  }
+}
+function inFence(z,lat,lon){
+  const F=FENCE[z];if(!F)return false;
+  try{if(window.turf&&F.poly)return turf.booleanPointInPolygon(turf.point([lon,lat]),F.poly)}catch(e){}
+  return false;
+}
+const activeZones=t=>Object.keys(FC).filter(z=>riskOf(valAt(z,t))==='high'||riskOf(valAt(z,t))==='severe');
+
+/* ============================== 2D map (Leaflet + OpenStreetMap) ============================== */
+let MAP=null,WARD={},FENCEL={},LSENS=null,LREP=null;
+function ensureMap(){
+  if(MAP||!GEO)return;
+  const box=$('#map');
+  if(!window.L){box.innerHTML='<div class="nolib">The map needs internet to load Leaflet and OpenStreetMap. Check your connection and reload.</div>';return}
+  MAP=L.map(box,{zoomControl:true,attributionControl:true});
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(MAP);
+  const all=[];
+  for(const f of GEO.features){
+    const z=f.properties.zone_id,ll=f.geometry.coordinates[0].map(p=>[p[1],p[0]]);all.push(...ll);
+    const poly=L.polygon(ll,{color:'#0f1f38',weight:2,fillOpacity:.55}).addTo(MAP);
+    poly.bindTooltip(zn(z),{permanent:true,direction:'center',className:'wtip'});
+    poly.on('click',()=>{ZONE=z;renderSide();updateMap();if(S3.ready)update3D()});
+    WARD[z]=poly;
+    if(FENCE[z]){FENCEL[z]=L.polygon(FENCE[z].ring.map(p=>[p[1],p[0]]),{color:'#0e7c75',weight:2,dashArray:'8 6',fill:false,interactive:false}).addTo(MAP)}
+  }
+  LSENS=L.layerGroup().addTo(MAP);LREP=L.layerGroup().addTo(MAP);
+  MAP.fitBounds(L.latLngBounds(all),{padding:[20,20]});
+}
+function updateMap(){
+  if(!MAP)return;
+  const act_=new Set(activeZones(T));
+  for(const z in WARD){
+    const v=valAt(z,T),r=riskOf(v);
+    WARD[z].setStyle({fillColor:RC[r],color:z===ZONE?'#000':'#0f1f38',weight:z===ZONE?4:2});
+    WARD[z].setTooltipContent(`${zn(z)} · ${f0(v)}`);
+    const fl=FENCEL[z];
+    if(fl){const on=act_.has(z);fl.setStyle({color:on?'#dc2626':'#0e7c75',weight:on?4:2,opacity:$('#lFence').checked?1:0});
+      const el=fl.getElement&&fl.getElement();if(el)el.classList.toggle('fence-active',on&&$('#lFence').checked)}
+  }
+  setLayer(LSENS,$('#lSens').checked);setLayer(LREP,$('#lRep').checked);
+}
+const setLayer=(g,on)=>{if(!MAP||!g)return;if(on&&!MAP.hasLayer(g))MAP.addLayer(g);if(!on&&MAP.hasLayer(g))MAP.removeLayer(g)};
+function rebuildMarkers(){
+  if(!MAP)return;
+  LSENS.clearLayers();LREP.clearLayers();
+  for(const s of SENS){
+    const col=s.status==='online'?RC[riskOf(s.pm25)]:'#94a3b8';
+    L.circleMarker([s.lat,s.lon],{radius:6,color:'#fff',weight:2,fillColor:col,fillOpacity:1})
+      .bindPopup(`<b>Sensor ${esc(s.sensor_id)}</b><br>${s.status==='online'?'PM2.5 '+f0(s.pm25)+' µg/m³':'Offline'}<br>${esc(s.warnings.join('; '))}`).addTo(LSENS)}
+  for(const r of REPS){
+    L.marker([r.lat,r.lon],{icon:L.divIcon({className:'',html:'<div class="repin">📍</div>',iconSize:[22,22],iconAnchor:[11,22]})})
+      .bindPopup(`<b>${esc(r.kind.replace('_',' '))}</b><br>${esc(r.description||'')}<br><small>${esc(r.status)}</small>`).addTo(LREP)}
+}
+
+/* ============================== 3D fence view (Three.js) ============================== */
+const S3={ready:false,run:false,spin:false};
+const KM_LON=111.32,KM_LAT=110.57;let LON0=77.29,LAT0=28.67;
+const P3=(lon,lat)=>[(lon-LON0)*KM_LON*Math.cos(LAT0*Math.PI/180),-(lat-LAT0)*KM_LAT];
+function init3D(){
+  const el=$('#three');
+  if(!window.THREE||!THREE.OrbitControls){el.innerHTML='<div class="nolib">3D view needs internet to load Three.js. Check your connection and reload.</div>';return false}
+  try{
+    const pts=GEO.features.flatMap(f=>f.geometry.coordinates[0]);
+    LON0=pts.reduce((a,p)=>a+p[0],0)/pts.length;LAT0=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+    const W=el.clientWidth||800,H=el.clientHeight||500;
+    S3.scene=new THREE.Scene();S3.scene.background=new THREE.Color(0x0b1626);S3.scene.fog=new THREE.Fog(0x0b1626,22,60);
+    S3.cam=new THREE.PerspectiveCamera(45,W/H,0.1,200);S3.cam.position.set(0,9,11);
+    S3.ren=new THREE.WebGLRenderer({antialias:true});S3.ren.setPixelRatio(Math.min(window.devicePixelRatio||1,2));S3.ren.setSize(W,H);
+    el.appendChild(S3.ren.domElement);
+    S3.ctl=new THREE.OrbitControls(S3.cam,S3.ren.domElement);S3.ctl.enableDamping=true;S3.ctl.dampingFactor=.08;S3.ctl.maxPolarAngle=Math.PI*.48;S3.ctl.minDistance=3;S3.ctl.maxDistance=40;
+    S3.scene.add(new THREE.AmbientLight(0xffffff,.7));
+    const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(6,12,8);S3.scene.add(dl);
+    S3.ground=new THREE.GridHelper(40,40,0x2c4a73,0x16304f);S3.ground.position.y=-.02;S3.scene.add(S3.ground);
+    loadGround();
+    S3.wards={};S3.fences={};S3.group={sens:new THREE.Group(),rep:new THREE.Group()};S3.scene.add(S3.group.sens,S3.group.rep);
+    S3.pick=[];
+    for(const f of GEO.features){
+      const z=f.properties.zone_id,ring=f.geometry.coordinates[0].map(p=>P3(p[0],p[1])),sh=new THREE.Shape();
+      ring.forEach((p,i)=>i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));
+      const geo=new THREE.ExtrudeGeometry(sh,{depth:1,bevelEnabled:false});
+      const mat=new THREE.MeshStandardMaterial({color:0x22c55e,transparent:true,opacity:.9,roughness:.55,metalness:.05});
+      const mesh=new THREE.Mesh(geo,mat);mesh.rotation.x=-Math.PI/2;mesh.scale.z=.05;mesh.userData.zone=z;
+      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.4})));
+      S3.scene.add(mesh);S3.pick.push(mesh);
+      const cz=zcenter(z),c=P3(cz[1],cz[0]);
+      const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(document.createElement('canvas')),transparent:true,depthTest:false}));
+      spr.scale.set(1.9,.95,1);spr.renderOrder=10;S3.scene.add(spr);
+      S3.wards[z]={mesh,spr,cur:.05,target:.05,c,txt:''};
+      if(FENCE[z]){
+        const fr=FENCE[z].ring.map(p=>P3(p[0],p[1])),H3=3.4,arr=[];
+        for(let i=0;i<fr.length-1;i++){const a=fr[i],b=fr[i+1];arr.push(a[0],0,a[1],b[0],0,b[1],b[0],H3,b[1],a[0],0,a[1],b[0],H3,b[1],a[0],H3,a[1])}
+        const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(arr),3));
+        const wall=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x12a39a,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));
+        const lg=new THREE.BufferGeometry().setFromPoints(fr.map(p=>new THREE.Vector3(p[0],H3,p[1])));
+        const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:0x12a39a}));
+        S3.scene.add(wall,line);S3.fences[z]={wall,line,active:false};
+      }
+    }
+    S3.ray=new THREE.Raycaster();S3.mouse=new THREE.Vector2();
+    const dom=S3.ren.domElement;let down=null;
+    dom.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+    dom.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const z=pick3(e);if(z){ZONE=z;renderSide();updateMap();update3D()}}down=null});
+    dom.addEventListener('pointermove',e=>{const z=pick3(e),tip=$('#tip3');
+      if(z&&SNAP[z]){const v=valAt(z,T),r=riskOf(v),b=el.getBoundingClientRect();tip.style.display='block';tip.style.left=(e.clientX-b.left+14)+'px';tip.style.top=(e.clientY-b.top+14)+'px';
+        tip.innerHTML=`<b>${esc(zn(z))}</b> · ${f0(v)} µg/m³ · ${RW[r]}`;dom.style.cursor='pointer'}else{tip.style.display='none';dom.style.cursor='grab'}});
+    dom.addEventListener('pointerleave',()=>{$('#tip3').style.display='none'});
+    if(window.ResizeObserver)new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(w&&h&&S3.ren){S3.ren.setSize(w,h);S3.cam.aspect=w/h;S3.cam.updateProjectionMatrix()}}).observe(el);
+    S3.ready=true;return true;
+  }catch(e){console.error('3D init failed',e);el.innerHTML='<div class="nolib">3D view could not start: '+esc(e.message)+'</div>';return false}
+}
+function pick3(e){
+  const r=S3.ren.domElement.getBoundingClientRect();
+  S3.mouse.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+  S3.ray.setFromCamera(S3.mouse,S3.cam);const h=S3.ray.intersectObjects(S3.pick,false);
+  return h.length?h[0].object.userData.zone:null;
+}
+function loadGround(){
+  try{
+    const Z=14,N=Math.pow(2,Z),pts=GEO.features.flatMap(f=>f.geometry.coordinates[0]);
+    const lons=pts.map(p=>p[0]),lats=pts.map(p=>p[1]),m=.015;
+    const lx=l=>(l+180)/360*N,ly=a=>(1-Math.log(Math.tan(a*Math.PI/180)+1/Math.cos(a*Math.PI/180))/Math.PI)/2*N;
+    const x0=Math.floor(lx(Math.min(...lons)-m)),x1=Math.floor(lx(Math.max(...lons)+m)),y0=Math.floor(ly(Math.max(...lats)+m)),y1=Math.floor(ly(Math.min(...lats)-m));
+    const cols=x1-x0+1,rows=y1-y0+1;if(cols*rows>80)return;
+    const xl=x=>x/N*360-180,yl=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/N)))*180/Math.PI;
+    const [ax,az]=P3(xl(x0),yl(y0)),[bx,bz]=P3(xl(x1+1),yl(y1+1));
+    const cv=document.createElement('canvas');cv.width=cols*256;cv.height=rows*256;const cx=cv.getContext('2d');cx.fillStyle='#16304f';cx.fillRect(0,0,cv.width,cv.height);
+    const tex=new THREE.CanvasTexture(cv);
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(bx-ax,bz-az),new THREE.MeshBasicMaterial({map:tex,color:0xaab6c6}));
+    plane.rotation.x=-Math.PI/2;plane.position.set((ax+bx)/2,-.01,(az+bz)/2);S3.scene.add(plane);S3.ground.visible=false;
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+      const im=new Image();im.crossOrigin='anonymous';
+      im.onload=()=>{cx.drawImage(im,(x-x0)*256,(y-y0)*256);tex.needsUpdate=true};
+      im.onerror=()=>{S3.ground.visible=true};
+      im.src=`https://tile.openstreetmap.org/${Z}/${x}/${y}.png`;
+    }
+  }catch(e){console.warn('ground tiles skipped',e)}
+}
+function label3(w,text,col){
+  if(w.txt===text+col)return;w.txt=text+col;
+  const cv=w.spr.material.map.image;cv.width=256;cv.height=128;const c=cv.getContext('2d');
+  c.clearRect(0,0,256,128);c.fillStyle='rgba(15,31,56,.88)';c.beginPath();c.roundRect?c.roundRect(8,24,240,80,18):c.rect(8,24,240,80);c.fill();
+  c.lineWidth=5;c.strokeStyle=col;c.stroke();c.fillStyle='#fff';c.font='bold 34px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,128,64);
+  w.spr.material.map.needsUpdate=true;
+}
+function update3D(){
+  if(!S3.ready)return;
+  const act_=new Set(activeZones(T));
+  for(const z in S3.wards){
+    const w=S3.wards[z],v=valAt(z,T),r=riskOf(v);
+    w.target=Math.max(.15,v/55);
+    w.mesh.material.color.set(RC[r]);
+    w.mesh.material.emissive.set(z===ZONE?0x444444:0x000000);
+    label3(w,`${zn(z)} · ${f0(v)}`,RC[r]);
+    const F=S3.fences[z];if(F){F.active=act_.has(z)}
+  }
+  S3.group.sens.visible=$('#lSens').checked;S3.group.rep.visible=$('#lRep').checked;
+  for(const z in S3.fences){const vis=$('#lFence').checked;S3.fences[z].wall.visible=vis;S3.fences[z].line.visible=vis}
+}
+function rebuildMarkers3D(){
+  if(!S3.ready)return;
+  for(const g of [S3.group.sens,S3.group.rep]){while(g.children.length){const c=g.children[0];g.remove(c);c.material.dispose()}}
+  S3.sGeo=S3.sGeo||new THREE.SphereGeometry(.09,12,12);S3.cGeo=S3.cGeo||new THREE.ConeGeometry(.1,.38,8);
+  for(const s of SENS){
+    const m=new THREE.Mesh(S3.sGeo,new THREE.MeshBasicMaterial({color:s.status==='online'?RC[riskOf(s.pm25)]:0x94a3b8}));
+    const p=P3(s.lon,s.lat);m.position.set(p[0],0,p[1]);m.userData.zone=s.zone_id;S3.group.sens.add(m)}
+  for(const r of REPS){
+    const m=new THREE.Mesh(S3.cGeo,new THREE.MeshBasicMaterial({color:0xff3b30}));
+    m.rotation.x=Math.PI;const p=P3(r.lon,r.lat);m.position.set(p[0],0,p[1]);m.userData.zone=zoneOfPoint(r.lat,r.lon,r.zone_id);S3.group.rep.add(m)}
+}
+function zoneOfPoint(lat,lon,hint){
+  if(hint&&S3.wards[hint])return hint;
+  for(const z in FENCE)if(inFence(z,lat,lon))return z;
+  return ZONE;
+}
+function loop3(){
+  if(!S3.run)return;requestAnimationFrame(loop3);
+  const t=performance.now()/1000;
+  for(const z in S3.wards){
+    const w=S3.wards[z];w.cur+=(w.target-w.cur)*.12;w.mesh.scale.z=Math.max(w.cur,.05);
+    w.spr.position.set(w.c[0],w.cur+.6,w.c[1]);
+  }
+  for(const m of S3.group.sens.children){const w=S3.wards[m.userData.zone];m.position.y=(w?w.cur:0)+.12}
+  S3.group.rep.children.forEach((m,i)=>{const w=S3.wards[m.userData.zone];m.position.y=(w?w.cur:0)+.55+Math.sin(t*3+i)*.08});
+  for(const z in S3.fences){const F=S3.fences[z],on=F.active;
+    F.wall.material.color.set(on?0xef4444:0x12a39a);F.line.material.color.set(on?0xef4444:0x12a39a);
+    F.wall.material.opacity=on?.2+.14*Math.sin(t*4):.08}
+  S3.ctl.autoRotate=S3.spin;S3.ctl.update();S3.ren.render(S3.scene,S3.cam);
+}
+function setView(v){
+  VIEW=v;document.querySelectorAll('#viewseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('#map').hidden=v!=='2d';$('#three').hidden=v!=='3d';$('#ov3').style.display=v==='3d'?'flex':'none';
+  if(v==='3d'){
+    if(!S3.ready&&!init3D())return;
+    rebuildMarkers3D();update3D();S3.ren.setSize($('#three').clientWidth,$('#three').clientHeight);S3.run=true;loop3();
+  }else{S3.run=false;if(MAP)setTimeout(()=>MAP.invalidateSize(),30)}
+}
+
+/* ============================== map page widgets ============================== */
+function renderKPIs(){
+  const zs=Object.keys(FC),vals=zs.map(z=>valAt(z,T)),avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+  let wz=zs[0];zs.forEach(z=>{if(valAt(z,T)>valAt(wz,T))wz=z});
+  const ra=riskOf(avg),rw=riskOf(valAt(wz,T)),act_=activeZones(T);
+  const on=SENS.filter(s=>s.status==='online').length;
+  $('#kpis').innerHTML=`
+   <div class="kpi" style="border-left-color:${RC[ra]}"><div class="l">Average air quality</div><div class="v">${f0(avg)} <small>µg/m³</small></div><div class="s">${pill(ra)} ${T?'at '+clockAt(T):'right now'}</div></div>
+   <div class="kpi" style="border-left-color:${RC[rw]}"><div class="l">Worst ward</div><div class="v">${esc(zn(wz))}</div><div class="s">${f0(valAt(wz,T))} µg/m³ ${pill(rw)}</div></div>
+   <div class="kpi" style="border-left-color:${act_.length?RC.high:RC.low}"><div class="l">Wards on alert (very poor or worse)</div><div class="v">${act_.length} <small>of ${zs.length}</small></div><div class="s">${act_.length?act_.map(zn).join(', '):'All clear'}</div></div>
+   <div class="kpi"><div class="l">Live sensors · open citizen reports</div><div class="v">${on}/${SENS.length} <small>· ${REPS.length}</small></div><div class="s">${SENS.length-on} sensor(s) offline</div></div>`;
+}
+function renderLegend(){
+  $('#legend').innerHTML=Object.keys(RW).map(k=>`<span><i style="background:${RC[k]}"></i>${RW[k]}</span>`).join('')+'<span>📍 report</span><span>● sensor</span><span style="color:#dc2626">⬚ red fence = on alert</span>';
+}
+async function renderSide(){
+  if(!META||!SNAP[ZONE])return;
+  const z=ZONE,v=valAt(z,T),r=riskOf(v),s=SNAP[z],pk=FC[z];
+  $('#side').innerHTML=`<h3>${esc(zn(z))} ${pill(r)}</h3><div class="muted" style="margin-bottom:8px">${esc(META.zones_by_id[z].archetype)}</div>
+   <div class="pm" style="color:${RC[r]}">${f0(v)} <small>µg/m³ PM2.5 ${T?'at '+clockAt(T):'now'}</small></div>
+   <p>${ADVICE[r]}</p><p class="muted">Expected peak <b>${f0(pk.peak)}</b> in ${pk.peak_hour}h (${RW[pk.risk_peak]}).</p>
+   <div id="sidex" class="muted">Loading causes and tasks…</div>
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${can('forecast')?`<button onclick="go('forecast','${z}')">See forecast</button>`:''}${can('actions')?`<button class="ghost" onclick="go('actions','${z}')">Action plan</button>`:''}${can('tasks')?`<button onclick="go('tasks','${z}')">My tasks</button>`:''}</div>`;
+  try{
+    const [a,t]=await Promise.all([api('/attribution/'+z),api('/tasks?zone_id='+z).catch(()=>[])]);
+    if(z!==ZONE)return;
+    const src=a.sources.filter(x=>x.confidence!=='Not indicated');
+    $('#sidex').innerHTML=`<h4>Likely causes</h4>${src.length?'<ul style="margin:0 0 8px;padding-left:18px">'+src.map(x=>`<li>${esc(x.name)} <small>(${esc(x.confidence)})</small></li>`).join('')+'</ul>':'<p>No clear cause indicated.</p>'}
+      <h4>Tasks in this ward</h4>${(t||[]).length?'<ul style="margin:0;padding-left:18px">'+t.slice(0,5).map(x=>`<li>${esc(x.title)} <small>· ${esc(x.status)}</small></li>`).join('')+'</ul>':'<p>None yet.</p>'}`;
+  }catch(e){const x=$('#sidex');if(x)x.textContent=''}
+}
+function renderAlerts(){
+  const act_=activeZones(T),el=$('#alerts');
+  if(!act_.length){el.innerHTML='<div class="alert ok">✅ No ward is forecast to be very poor '+(T?'at '+clockAt(T):'right now')+'. No geofence alerts.</div>';return}
+  const out=[];
+  for(const z of act_){
+    const sn=SENS.filter(s=>inFence(z,s.lat,s.lon)).length,rp=REPS.filter(r=>inFence(z,r.lat,r.lon)).length;
+    out.push(`<div class="alert">🚨 <b>${esc(zn(z))}</b> fence is on alert (${f0(valAt(z,T))} µg/m³). Inside it: ${sn} sensor(s), ${rp} open report(s). <a href="#" onclick="ZONE='${z}';renderSide();updateMap();if(S3.ready)update3D();return false">Select</a></div>`)}
+  el.innerHTML=out.join('');
+}
+function onTime(){
+  T=+$('#tslider').value;$('#tlabel').textContent=T?`+${T}h · ${clockAt(T)}`:`Now · ${clockAt(0)}`;
+  updateMap();update3D();renderKPIs();renderSide();renderAlerts();
+}
+let PLAY=null;
+function togglePlay(){
+  if(PLAY){clearInterval(PLAY);PLAY=null;$('#play').textContent='▶';return}
+  $('#play').textContent='⏸';
+  PLAY=setInterval(()=>{const s=$('#tslider');s.value=(+s.value+1)>72?0:+s.value+1;onTime()},350);
+}
+
+/* ============================== other pages ============================== */
+const line=(series,w=1000,h=300,thr)=>{
+  const all=series.flatMap(s=>s.y.filter(v=>v!=null));if(thr)all.push(thr);
+  const mx=Math.max(...all)*1.1,xs=series[0].x,x0=Math.min(...xs),x1=Math.max(...xs);
+  const X=v=>44+(v-x0)/(x1-x0||1)*(w-56),Y=v=>h-24-v/(mx||1)*(h-40);
+  let o=`<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:100%">`;
+  for(let i=0;i<=4;i++){const v=mx*i/4;o+=`<line x1="44" x2="${w-12}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e8f0"/><text x="4" y="${Y(v)+4}" font-size="11" fill="#64748b">${v.toFixed(0)}</text>`}
+  for(let hh=0;hh<=x1;hh+=12)o+=`<text x="${X(hh)}" y="${h-6}" font-size="11" fill="#64748b" text-anchor="middle">+${hh}h</text>`;
+  for(const s of series){
+    if(s.band){const bh=s.band[1].map((v,i)=>i?v:s.y[0]),bl=s.band[0].map((v,i)=>i?v:s.y[0]);o+=`<path d="M${s.x.map((x,i)=>X(x)+','+Y(bh[i])).join('L')}L${s.x.map((x,i)=>[X(x),Y(bl[i])]).reverse().map(p=>p.join(',')).join('L')}Z" fill="${s.c}" opacity=".16"/>`}
+    let d='',on=false;s.y.forEach((v,i)=>{if(v==null){on=false;return}d+=(on?'L':'M')+X(s.x[i])+','+Y(v);on=true});
+    o+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.5" ${s.dash?'stroke-dasharray="6 4"':''}/>`}
+  if(thr)o+=`<line x1="44" x2="${w-12}" y1="${Y(thr)}" y2="${Y(thr)}" stroke="#ef4444" stroke-dasharray="4 4"/><text x="50" y="${Y(thr)-4}" font-size="11" fill="#ef4444">very poor level (${thr})</text>`;
+  o+=series.map((s,i)=>`<text x="${52+i*190}" y="13" font-size="12" font-weight="600" fill="${s.c}">● ${s.n}</text>`).join('')+'</svg>';return o};
+const zpills=()=>`<div class="zpills">${Object.keys(META.zones_by_id).map(z=>`<button class="${z==ZONE?'on':''}" onclick="ZONE='${z}';refresh()">${zn(z)}</button>`).join('')}</div>`;
+
+const taskStatus={unassigned:'Waiting to be assigned',assigned:'Assigned',accepted:'Accepted',in_progress:'In progress',submitted:'Waiting for supervisor',verified:'Verified ✔',rejected:'Sent back'};
+function taskRow(t){
+  const own=USER.role,b=[],s=t.status;
+  if(['admin','officer'].includes(own)&&['unassigned','assigned'].includes(s))b.push(`<select id="as${t.id}" style="width:auto">${INSPECTORS.map(u=>`<option value="${u.username}">${esc(u.full_name.split(' (')[0])}</option>`).join('')}</select> <button onclick="act('/tasks/${t.id}/assign',{assignee:$('#as${t.id}').value})">Assign</button>`);
+  if(['inspector','admin'].includes(own)){
+    if(s=='assigned')b.push(`<button onclick="act('/tasks/${t.id}/accept',{})">Accept</button>`);
+    if(s=='accepted')b.push(`<button onclick="act('/tasks/${t.id}/start',{})">Start</button>`);
+    if(['in_progress','rejected'].includes(s)){const[la,lo]=zcenter(t.zone_id);b.push(`<button onclick="act('/tasks/${t.id}/submit',{before_photo:TINY,after_photo:TINY,lat:${la},lon:${lo},note:'Demo evidence (synthetic)'})">Submit demo proof</button>`)}}
+  if(['officer','admin'].includes(own)&&s=='submitted')b.push(`<button onclick="act('/tasks/${t.id}/verify',{approve:true,reason:'Evidence OK'})">Approve</button> <button class="danger" onclick="act('/tasks/${t.id}/verify',{approve:false,reason:'Evidence insufficient'})">Send back</button>`);
+  return[`+${t.offset_h??''}h`,esc(t.title),esc(t.priority),esc(t.assignee||'-'),(taskStatus[s]||s)+(t.gps_ok===0?' ⚠ GPS mismatch':''),b.join(' ')]}
+const tbl=(h,rows)=>`<div style="overflow-x:auto"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+
+function impactHTML(i){
+  const w=i.work_verification;
+  return`<div class="card"><h3>Did it work? (impact report)</h3><span class="badge demo">${esc(i.data_class)}</span>
+   <p><b>1. Work done:</b> ${w.verified} of ${w.total_tasks} tasks verified, ${w.submitted} waiting for a check, on-time ${w.on_time_pct??'-'}%</p>
+   ${line([{n:'observed',x:i.hours,y:i.observed,c:'#f97316'},{n:'expected without action',x:i.hours,y:i.expected,c:'#0e7c75',dash:1}],1000,280)}
+   <p><b>2. Air change:</b> ${i.environmental?`treated wards ${i.environmental.treated_vs_expected_pct}% vs expected, comparison wards ${i.environmental.control_vs_expected_pct}%`:'not measurable yet'}</p>
+   <p><b>3. Estimated effect:</b> ${i.estimate?`${i.estimate.effect_pct}% (90% range ${i.estimate.ci90_pct[0]} to ${i.estimate.ci90_pct[1]})`:'n/a'}</p>
+   <p><b>Verdict: ${esc(i.verdict)}</b></p><small>${esc(i.caveat)}</small></div>`}
+
+const PAGES={
+async home(){
+  const [h,zs]=await Promise.all([api('/forecast/'+ZONE),api('/zones')]);
+  const now=(zs.find(z=>z.zone_id==ZONE)||{}).pm25??h.pred[0],cur=aqiInfo(now);
+  const slots=[['In 3 hours',3],['In 6 hours',6],['In 12 hours',12],['Tomorrow (24h)',24],['In 48 hours',48],['In 72 hours',72]].map(([n,t])=>{const i=aqiInfo(h.pred[t]);return`<div class="slot" style="border-top-color:${i.col}"><div class="t">${n}</div><div class="a" style="color:${i.col}">${i.aqi}</div><div class="c" style="color:${i.col}">${i.name}</div></div>`}).join('');
+  let best=0;for(let t=0;t<=24;t++)if(h.pred[t]<h.pred[best])best=t;
+  const worst24=Math.max(...h.pred.slice(0,25)),w=aqiInfo(worst24);
+  return`<h2>Air today</h2>
+  <p class="muted" style="margin-top:-6px">Choose your area</p>${zpills()}
+  <div class="aqihero ${cur.aqi>300?'alert':''}" style="background:${cur.col}">
+   <div class="dring sev${(cur.aqi<=100?0:cur.aqi<=200?1:cur.aqi<=300?2:cur.aqi<=400?3:4)}" style="--off:${(276.46*(1-Math.min(cur.aqi/500,1))).toFixed(1)}"><span class="rip"></span><span class="rip r2"></span>
+    <svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="44" fill="none" stroke-width="9"/><circle class="ar" cx="50" cy="50" r="44" fill="none" stroke-width="9" stroke-linecap="round"/></svg>
+    <div class="big" data-count="${cur.aqi}">${cur.aqi}</div>${cur.aqi>300?'<span class="bang" aria-hidden="true">!</span>':''}</div>
+   <div class="hx"><div>${esc(zn(ZONE))} right now</div><div class="cat">${cur.name}</div><p>${cur.tip}</p>
+   <button class="cta" onclick="go('complaints')">📣 Report a problem near you</button></div></div>
+  <div class="card"><h3>Expected AQI</h3><div class="slots" style="margin-top:10px">${slots}</div>
+   <p>Worst expected in the next 24 hours: <b style="color:${w.col}">${w.aqi} (${w.name})</b>.
+   Cleanest time today: <b>${clockAt(best)}</b>${best===0?' (now)':''}.</p>
+   <small>AQI is estimated from the PM2.5 forecast. Demo data, not an official reading.</small></div>`},
+
+async complaints(){
+  const r=await api('/reports');
+  const steps=[['reported','Received'],['verified','Checked'],['assigned','Team sent'],['resolved','Resolved']];
+  const det=await Promise.all(r.slice(0,20).map(x=>api('/reports/'+x.code).catch(()=>null)));
+  const kinds={garbage_burning:'Burning garbage',construction_dust:'Construction dust',road_dust:'Road dust',other:'Something else'};
+  const card=(x,d)=>{const ci=steps.findIndex(s=>s[0]===x.status),ev=d&&d.events?d.events.slice().reverse():[];
+    return`<div class="cmp"><div class="top"><span><b>${esc(x.code)}</b> · ${esc(kinds[x.kind]||x.kind)} · ${esc(zn(x.zone_id))}</span><span>${x.status==='resolved'?'<span class="pill" style="background:#16a34a">Resolved</span>':'<span class="pill" style="background:#0e7c75">In progress</span>'}</span></div>
+     <div style="font-size:14px;margin-top:4px">${esc(x.description)}</div>
+     <div class="tracker">${steps.map((s,i)=>`<div class="${i<=ci?'done':''}">${s[1]}</div>`).join('')}</div>
+     ${x.resolution_note?`<div class="log"><b>Outcome:</b> ${esc(x.resolution_note)}</div>`:''}
+     ${ev.length?`<details><summary class="log">History</summary>${ev.map(e=>`<div class="log">• ${esc((steps.find(s=>s[0]===e.status)||[0,e.status])[1])}${e.note?': '+esc(e.note):''}</div>`).join('')}</details>`:''}</div>`};
+  return`<h2>Complaints</h2>
+  <div class="card"><h3>Post a complaint</h3>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <select id="rk"><option value="garbage_burning">Burning garbage</option><option value="construction_dust">Construction dust</option><option value="road_dust">Road dust</option><option value="other">Something else</option></select>
+    <select id="rz">${Object.keys(META.zones_by_id).map(z=>`<option value="${z}" ${z==ZONE?'selected':''}>${zn(z)}</option>`).join('')}</select>
+    <input id="rf" type="file" accept="image/*"></div>
+   <textarea id="rd" rows="3" style="width:100%;max-width:560px" placeholder="What do you see? Add the street or landmark."></textarea><br><br>
+   <button onclick="sendReport()">Submit complaint</button></div>
+  <div class="card"><h3>My complaints</h3>${r.length?r.map((x,i)=>card(x,det[i])).join(''):'<p class="muted">You have not posted any complaints yet.</p>'}</div>`}
+};
+const STAFF_PAGES={
+async forecast(){
+  const h=await api('/forecast/'+ZONE),a=await api('/attribution/'+ZONE),r=riskOf(h.peak);
+  return`<h2>Forecast</h2>${zpills()}
+  <div class="card"><h3>${esc(zn(ZONE))}: ${h.spike_hour==null?'no very poor air expected in the next 72 hours':'very poor air expected in '+h.spike_hour+' hours'}</h3>
+   <p>Expected to peak at <b>${f0(h.peak)} µg/m³</b> (${pill(r)}) about <b>${h.peak_hour} hours</b> from now.</p>
+   ${line([{n:'forecast (shaded = likely range)',x:h.hours,y:h.pred,c:'#0e7c75',band:[h.lo,h.hi]}],1000,300,h.threshold_high)}
+   <small>Model prediction trained on synthetic data.</small></div>
+  <div class="grid">${Object.entries(h.horizons).map(([k,v])=>`<div class="kpi" style="border-left-color:${RC[riskOf(v)]}"><div class="l">In ${k} hours</div><div class="v">${f0(v)}</div><div class="s">${pill(riskOf(v))}</div></div>`).join('')}</div>
+  <div class="card"><h3>Likely causes</h3><p>${esc(a.narrative)}</p>
+   ${a.sources.filter(s=>s.confidence!=='Not indicated').map(s=>`<details><summary>${esc(s.name)} · ${esc(s.confidence)}</summary>
+     <p><b>What to do:</b> ${esc(s.intervention)}<br><b>How to check:</b> ${esc(s.verify)}</p>
+     ${tbl(['Signal','Value','Needed','Met?'],(s.signals||[]).map(g=>[esc(g.name),g.available?g.value+' '+esc(g.unit):'feed down',esc(g.threshold),g.met?'yes':'no']))}</details>`).join('')||'<p class="muted">No cause indicated.</p>'}
+   <small>These are suspected causes only. Nothing is confirmed until a supervisor-verified field check.</small></div>`},
+async actions(){
+  const d=await api('/demo/state'),h=d.forecast,ad=['admin','officer'].includes(USER.role);
+  const order=['detection','decision','field_execution','supervisor_verification','impact_monitoring'],names=['Spot the spike','Make a plan','Field work','Supervisor check','Measure result'],ci=Math.max(0,order.indexOf(d.step));
+  const tasks=await api('/tasks').catch(()=>d.tasks||[]);
+  return`<h2>Actions</h2>
+  <div class="card"><h3>Guided demo: a pollution spike, start to finish</h3><span class="badge demo">SIMULATED SCENARIO</span>
+   <div class="steps">${names.map((n,i)=>`<div class="step ${i<ci?'done':i==ci?'now':''}">${i+1}. ${n}</div>`).join('')}</div>
+   <p>${esc(d.zone_name)} is at <b>${f0(d.snapshot.pm25)}</b> µg/m³ now and is forecast to peak at <b>${f0(h.peak)}</b> in ${h.peak_hour} hours${h.spike_hour==null?'.':' (very poor from +'+h.spike_hour+'h).'}</p>
+   ${ad?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+     <button class="big" onclick="if(confirm('Run every step automatically?'))act('/demo/auto-run',{},'POST','Demo finished')">▶ Run the whole demo</button>
+     <button onclick="act('/plans',{zone_id:'${d.zone}'},'POST','Plan created')">Create plan</button>
+     ${d.plan?`<button onclick="act('/plans/${d.plan.id}/approve',{},'POST','Plan approved')">Approve plan</button>`:''}
+     <span class="muted">Move time:</span><button class="ghost" onclick="act('/world/clock',{advance_hours:1})">+1h</button><button class="ghost" onclick="act('/world/clock',{advance_hours:6})">+6h</button><button class="ghost" onclick="act('/world/clock',{advance_hours:20})">+20h</button>
+     ${USER.role==='admin'?`<button class="danger" onclick="if(confirm('Reset the demo?'))act('/demo/reset',{},'POST','Demo reset')">Reset</button>`:''}</div>`:'<p class="muted">Sign in as an officer or admin to run the plan steps.</p>'}
+  </div>
+  <div class="card"><h3>Tasks</h3>${tasks.length?tbl(['When','Task','Priority','Who','Status','Next step'],tasks.map(taskRow)):'<p class="muted">No tasks yet. Create a plan above.</p>'}
+   <small>Fines target verified commercial or construction violations only. Night guards and unhoused workers get warmth and shelter support.</small></div>
+  ${d.impact?impactHTML(d.impact):''}`},
+
+async tasks(){
+  const all=await api('/tasks'),me=USER.username;
+  const mine=all.filter(t=>t.assignee===me),pool=all.filter(t=>!t.assignee&&t.status==='assigned'&&t.assignee_role==='inspector');
+  const cnt=f=>mine.filter(t=>f.includes(t.status)).length;
+  const row=t=>{const r=taskRow(t);r[3]=esc(zn(t.zone_id));return r};
+  const H=['When','Task','Priority','Ward','Status','Next step'];
+  return`<h2>My tasks</h2>
+  <div class="grid">
+   <div class="kpi"><div class="l">Open to take</div><div class="v">${cnt(['assigned'])+pool.length}</div></div>
+   <div class="kpi"><div class="l">Ready or in progress</div><div class="v">${cnt(['accepted','in_progress','rejected'])}</div></div>
+   <div class="kpi"><div class="l">Waiting for officer approval</div><div class="v">${cnt(['submitted'])}</div></div>
+   <div class="kpi"><div class="l">Completed</div><div class="v">${cnt(['verified','completed','done'])}</div></div></div>
+  <div class="card"><h3>Assigned to you</h3>${mine.length?tbl(H,mine.map(row)):'<p class="muted">Nothing assigned to you yet. Accept one from the open list below.</p>'}
+   <small>Steps: Accept, then Start, then submit before/after photos from the site. The officer approves your proof. Demo mode sends sample photos.</small></div>
+  <div class="card"><h3>Open for any inspector</h3>${pool.length?tbl(H,pool.map(row)):'<p class="muted">No open tasks right now.</p>'}<small>Press Accept to take a task. It then moves to your list above.</small></div>`},
+
+async reports(){
+  const r=await api('/reports'),role=USER.role,mgr=['admin','officer'].includes(role);
+  const stl={reported:'New',verified:'Checked',assigned:'Assigned',resolved:'Resolved'};
+  const kinds={garbage_burning:'Burning garbage',construction_dust:'Construction dust',road_dust:'Road dust',other:'Something else'};
+  const act_=x=>x.status=='reported'?`<button onclick="act('/reports/${x.code}/verify',{note:'Checked on site'})">Mark checked</button>`
+    :x.status=='verified'?(mgr?`<button onclick="act('/reports/${x.code}/assign',{note:'Team assigned'})">Assign team</button>`:'<span class="muted">Waiting for officer to assign</span>')
+    :x.status=='assigned'?`<button onclick="act('/reports/${x.code}/resolve',{note:'Resolved on site'})">Mark resolved</button>`:'';
+  const openN=r.filter(x=>x.status!=='resolved').length;
+  const body=rs=>rs.length?tbl(['Code','Type','Ward','Status','What the resident wrote','Next step'],rs.map(x=>[esc(x.code),esc(kinds[x.kind]||x.kind),esc(zn(x.zone_id)),stl[x.status]||esc(x.status),esc(x.description),act_(x)])):'<p class="muted">None.</p>';
+  const todo=r.filter(x=>x.status!=='resolved'),done=r.filter(x=>x.status==='resolved');
+  return`<h2>Complaints</h2>
+  <div class="grid">
+   <div class="kpi"><div class="l">Open</div><div class="v">${openN}</div></div>
+   <div class="kpi"><div class="l">New, not checked</div><div class="v">${r.filter(x=>x.status=='reported').length}</div></div>
+   <div class="kpi"><div class="l">Resolved</div><div class="v">${done.length}</div></div></div>
+  <div class="card"><h3>${role==='inspector'?'To check or close':'Open complaints'}</h3>${body(todo)}
+   ${role==='inspector'?'<small>Check a complaint on site first. After the officer assigns a team and the work is done, mark it resolved.</small>':''}</div>
+  <div class="card"><h3>Resolved</h3>${body(done)}</div>`},
+
+async system(){
+  const tabs=[['sensors','Sensors'],['impact','Impact & accuracy'],...(USER.role==='admin'?[['settings','Settings'],['audit','Activity log']]:[])];
+  if(!tabs.some(t=>t[0]===SYS))SYS='sensors';
+  const body=await SYSTAB[SYS]();
+  return`<h2>Network & settings</h2><div class="sub">${tabs.map(([k,n])=>`<button class="${k==SYS?'on':''}" onclick="SYS='${k}';refresh()">${n}</button>`).join('')}</div>${body}`}
+};
+Object.assign(PAGES,STAFF_PAGES);
+const SYSTAB={
+async sensors(){
+  const [s,h]=await Promise.all([api('/sensors'),api('/sensors/health')]);
+  return`<div class="grid"><div class="kpi"><div class="l">Sensors online</div><div class="v">${h.online}/${h.total}</div></div><div class="kpi"><div class="l">Uptime</div><div class="v">${h.uptime_pct}%</div></div><div class="kpi"><div class="l">Need calibration</div><div class="v">${h.calibration_overdue}</div></div></div>
+   <div class="card">${tbl(['Sensor','Ward','PM2.5','Status','Calibration','Battery','Warnings'],s.map(x=>[esc(x.sensor_id),esc(zn(x.zone_id)),f0(x.pm25),x.status=='online'?'🟢 online':'🔴 offline',esc(x.calibration),x.battery_pct+'%',esc(x.warnings.join('; '))]))}
+   <small>Simulated nodes. Real sensors send data to POST /api/ingest/reading.</small></div>`},
+async impact(){
+  const [i,fm]=await Promise.all([api('/impact/'+ZONE),api('/forecast-metrics')]);
+  return`${zpills()}${impactHTML(i)}<div class="card"><h3>How accurate is the forecast?</h3>${tbl(['Looking ahead','Typical error (MAE)','RMSE','Simple guess error'],Object.entries(fm.metrics).map(([k,m])=>['+'+k+'h',m.mae,m.rmse,m.persistence_mae]))}<small>${esc(fm.note)}</small></div>`},
+async audit(){
+  const a=await api('/audit?limit=100');
+  return`<div class="card"><h3>Activity log (latest 100)</h3>${tbl(['When','Who','Role','Action','Item'],a.map(x=>[esc((x.ts_real||'').replace('T',' ').slice(0,16)),esc(x.actor),esc(x.role),esc(x.action),esc(x.entity+' '+x.entity_id)]))}<small>Every approval, assignment and setting change is recorded here.</small></div>`},
+async settings(){
+  const t=META.thresholds,fd=META.feeds_down,ad=USER.role=='admin';
+  const [cn,np]=await Promise.all([api('/connectors'),api('/notify/providers')]);
+  return`<div class="card"><h3>Settings ${ad?'':'<small>(admin only)</small>'}</h3>
+   <p>Mode: <select onchange="act('/world/mode',{mode:this.value})"><option ${META.mode=='demo'?'selected':''}>demo</option><option ${META.mode=='live'?'selected':''}>live</option></select> <small>Live mode needs real data feeds.</small></p>
+   <p>"Very poor" level (PM2.5): <input id="th" type="number" value="${t.high}" style="width:90px"> <button onclick="act('/world/thresholds',{high:+$('#th').value},'POST','Saved')">Save</button></p>
+   <p>Pretend a data feed is down: ${['traffic','complaints','construction','weather','fires'].map(f=>`<label style="margin-right:10px"><input type="checkbox" ${fd.includes(f)?'checked':''} onchange="toggleFeed('${f}',this.checked)"> ${f}</label>`).join('')}</p>
+   <p>Simulated effect of tasks: <input id="es" type="number" step=".5" value="${META.sim_effect_scale}" style="width:80px"> <button onclick="act('/world/effect-scale',{scale:+$('#es').value},'POST','Saved')">Save</button></p></div>
+   <div class="card"><h3>Data connections</h3>${tbl(['Name','Status','Message'],cn.map(c=>[esc(c.name),esc(c.status),esc(c.message)]))}</div>
+   <div class="card"><h3>Alert channels</h3><small>Previews only unless configured.</small><div>${pretty(np)}</div></div>`}
+};
+function toggleFeed(f,on){const s=new Set(META.feeds_down);on?s.add(f):s.delete(f);act('/world/feeds',{feeds_down:[...s]})}
+function historyChart(rows){
+  const vals=(rows||[]).map(r=>r.pm25),good=vals.filter(v=>v!=null);if(good.length<2)return'<p class="muted">Not enough PM2.5 history to draw a trend.</p>';
+  const w=960,h=230,pad=38,mx=Math.max(...good,1)*1.08,mn=Math.min(0,...good),x=i=>pad+i/(vals.length-1)*(w-pad*2),y=v=>h-pad-(v-mn)/(mx-mn||1)*(h-pad*2);
+  let path='',on=false;vals.forEach((v,i)=>{if(v==null){on=false;return}path+=(on?' L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);on=true});
+  const last=rows[rows.length-1]?.time_local||'';
+  return`<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Observed PM2.5 trend over recent 72 hours"><line x1="${pad}" x2="${w-pad}" y1="${h-pad}" y2="${h-pad}" stroke="#cbd5e1"/><line x1="${pad}" x2="${pad}" y1="${pad}" y2="${h-pad}" stroke="#cbd5e1"/><path d="${path}" fill="none" stroke="#0e7c75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="${pad}" y="18" font-size="12" fill="#64748b">µg/m³ · previous 72 hours</text><text x="${pad}" y="${h-8}" font-size="11" fill="#64748b">72h ago</text><text x="${w/2}" y="${h-8}" font-size="11" fill="#64748b" text-anchor="middle">36h ago</text><text x="${w-pad}" y="${h-8}" font-size="11" fill="#64748b" text-anchor="end">Latest</text><text x="${w-pad}" y="18" font-size="11" fill="#64748b" text-anchor="end">${esc(last)}</text></svg>`;
+}
+async function sendReport(){
+  const z=$('#rz').value,[la,lo]=zcenter(z),fl=$('#rf').files[0];let ph=null;
+  if(fl)ph=await new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(fl)});
+  const j=(Math.random()-.5)*.006;
+  await act('/reports',{kind:$('#rk').value,description:$('#rd').value||'(no description)',lat:la+j,lon:lo+j,photo_data_url:ph,contact:null},'POST','Report sent. Thank you!');
+}
+
+/* ============================== wire up ============================== */
+$('#logout').onclick=logout;
+$('#helpbtn').onclick=()=>$('#help').style.display='flex';
+$('#helpok').onclick=()=>$('#help').style.display='none';
+document.querySelectorAll('#viewseg button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+$('#tslider').oninput=onTime;$('#play').onclick=togglePlay;
+for(const id of ['lSens','lRep','lFence'])$('#'+id).onchange=()=>{updateMap();update3D()};
+$('#camReset').onclick=()=>{if(S3.ready){S3.cam.position.set(0,9,11);S3.ctl.target.set(0,0,0)}};
+$('#camTop').onclick=()=>{if(S3.ready){S3.cam.position.set(0,16,.01);S3.ctl.target.set(0,0,0)}};
+$('#camSpin').onclick=()=>{S3.spin=!S3.spin;$('#camSpin').textContent=S3.spin?'Stop rotating':'Auto-rotate'};
+(async()=>{
+  if(!TOK){location.replace('/?next=/demo');return;}
+  try{await boot();}catch(e){TOK='';store.set('vt','');location.replace('/?next=/demo');}
+})();
+
+/* animate AQI numbers counting up whenever a hero is drawn */
+(function(){const run=()=>document.querySelectorAll('.dring .big[data-count]').forEach(el=>{const v=+el.dataset.count;el.removeAttribute('data-count');
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t0=performance.now();el.textContent='0';
+ const st=t=>{if(!el.isConnected)return;const k=Math.min(1,(t-t0)/1300);el.textContent=Math.round(v*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)});
+ new MutationObserver(()=>requestAnimationFrame(run)).observe(document.documentElement,{childList:true,subtree:true});})();
+</script>
+</body>
+</html>

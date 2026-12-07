@@ -1,0 +1,23 @@
+﻿location_a_id,location_a_name,provider_a,location_b_id,location_b_name,provider_b,distance_m,review_note
+17,"R K Puram, Delhi - DPCC",CPCB,7044,"R K Puram, Delhi - DPCC",caaqm,0.0,Possible colocated/duplicate listing; review provider and sensors before merging.
+50,"Punjabi Bagh, Delhi - DPCC",CPCB,6357,"Punjabi Bagh, Delhi - DPCC",caaqm,0.0,Possible colocated/duplicate listing; review provider and sensors before merging.
+235,"Anand Vihar, New Delhi - DPCC",CPCB,5509,"Anand Vihar, Delhi - DPCC",caaqm,90.2,Possible colocated/duplicate listing; review provider and sensors before merging.
+235,"Anand Vihar, New Delhi - DPCC",CPCB,10487,"Anand Vihar, Delhi - DPCC",caaqm,0.0,Possible colocated/duplicate listing; review provider and sensors before merging.
+346,"MD University, Rohtak - HSPCB",CPCB,7283,"MD University, Rohtak - HSPCB",CPCB,249.6,Possible colocated/duplicate listing; review provider and sensors before merging.
+5404,"Pusa, Delhi - IMD",CPCB,6356,"Pusa, Delhi - DPCC",CPCB,0.1,Possible colocated/duplicate listing; review provider and sensors before merging.
+5509,"Anand Vihar, Delhi - DPCC",caaqm,10487,"Anand Vihar, Delhi - DPCC",caaqm,90.2,Possible colocated/duplicate listing; review provider and sensors before merging.
+5613,"ITO, New Delhi - CPCB",CPCB,10489,"ITO, Delhi - CPCB",caaqm,0.0,Possible colocated/duplicate listing; review provider and sensors before merging.
+5641,"Mandir Marg, New Delhi - DPCC",caaqm,6358,"Mandir Marg, New Delhi - DPCC",CPCB,105.7,Possible colocated/duplicate listing; review provider and sensors before merging.
+5744,"Dr. Karni Singh Shooting Range, Delhi - DPCC",caaqm,6934,"Dr. Karni Singh Shooting Range, Delhi - DPCC",CPCB,129.2,Possible colocated/duplicate listing; review provider and sensors before merging.
+5753,"Vivek Vihar, Delhi - DPCC",caaqm,6938,"Vivek Vihar, Delhi - DPCC",CPCB,448.7,Possible colocated/duplicate listing; review provider and sensors before merging.
+5754,"Jawaharlal Nehru Stadium, Delhi - DPCC",caaqm,6957,"Jawaharlal Nehru Stadium, Delhi - DPCC",CPCB,328.1,Possible colocated/duplicate listing; review provider and sensors before merging.
+5755,"Major Dhyan Chand National Stadium, Delhi - DPCC",caaqm,6929,"Major Dhyan Chand National Stadium, Delhi - DPCC",CPCB,282.6,Possible colocated/duplicate listing; review provider and sensors before merging.
+5762,"Ashok Vihar, Delhi - DPCC",caaqm,8917,"Ashok Vihar, Delhi - DPCC",CPCB,52.2,Possible colocated/duplicate listing; review provider and sensors before merging.
+6951,"Murthal, Sonipat - HSPCB",CPCB,10906,"Murthal, Sonipat - HSPCB",caaqm,0.0,Possible colocated/duplicate listing; review provider and sensors before merging.
+7280,"Shyam Nagar, Palwal - HSPCB",CPCB,7281,"Shyam Nagar, Palwal - HSPCB",caaqm,0.0,Possible colocated/duplicate listing; review provider and sensors before merging.
+6551848,A-Block Sector 51 NOIDA,AirGradient,6551894,A-Block Sector 51 NOIDA,AirGradient,128.4,Possible colocated/duplicate listing; review provider and sensors before merging.
+6551848,A-Block Sector 51 NOIDA,AirGradient,6552066,A-Block Sector 51 NOIDA,AirGradient,225.2,Possible colocated/duplicate listing; review provider and sensors before merging.
+6551848,A-Block Sector 51 NOIDA,AirGradient,6552119,A-Block Sector 51 NOIDA,AirGradient,166.8,Possible colocated/duplicate listing; review provider and sensors before merging.
+6551894,A-Block Sector 51 NOIDA,AirGradient,6552066,A-Block Sector 51 NOIDA,AirGradient,219.1,Possible colocated/duplicate listing; review provider and sensors before merging.
+6551894,A-Block Sector 51 NOIDA,AirGradient,6552119,A-Block Sector 51 NOIDA,AirGradient,202.0,Possible colocated/duplicate listing; review provider and sensors before merging.
+6552066,A-Block Sector 51 NOIDA,AirGradient,6552119,A-Block Sector 51 NOIDA,AirGradient,76.4,Possible colocated/duplicate listing; review provider and sensors before merging.

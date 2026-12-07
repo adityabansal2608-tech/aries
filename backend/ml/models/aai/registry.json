@@ -1,0 +1,976 @@
+{
+  "version": "AAI-V1-DWARKA",
+  "active": {
+    "24": {
+      "path": "champion_24h.joblib",
+      "model_name": "hist_gradient_boosting",
+      "promoted": true,
+      "promoted_at": "2026-12-06T14:16:42+00:00",
+      "sklearn_version": "1.6.1",
+      "validation_mae": 16.859003269315007,
+      "validation_rmse": 24.549101106631767,
+      "baseline_mae": 20.14406779661017,
+      "baseline_gain_pct": 16.307850829652047,
+      "training_rows": 2836,
+      "training_stations": 2,
+      "validation_rows": 590,
+      "validation_stations": 2,
+      "validation_days": 14,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      }
+    },
+    "48": {
+      "path": "champion_48h.joblib",
+      "model_name": "extra_trees",
+      "promoted": true,
+      "promoted_at": "2026-12-06T14:16:45+00:00",
+      "sklearn_version": "1.6.1",
+      "validation_mae": 20.175063155739497,
+      "validation_rmse": 26.73778262264429,
+      "baseline_mae": 20.869335604770015,
+      "baseline_gain_pct": 3.3267587535073737,
+      "training_rows": 2753,
+      "training_stations": 2,
+      "validation_rows": 587,
+      "validation_stations": 2,
+      "validation_days": 14,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      }
+    },
+    "72": {
+      "path": "champion_72h.joblib",
+      "model_name": "extra_trees",
+      "promoted": true,
+      "promoted_at": "2026-12-06T14:16:47+00:00",
+      "sklearn_version": "1.6.1",
+      "validation_mae": 20.131918996225032,
+      "validation_rmse": 26.507370227846668,
+      "baseline_mae": 24.13152542372881,
+      "baseline_gain_pct": 16.574196439197824,
+      "training_rows": 2653,
+      "training_stations": 2,
+      "validation_rows": 590,
+      "validation_stations": 2,
+      "validation_days": 14,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      }
+    }
+  },
+  "last_training_at": "2026-12-06T15:54:47+00:00",
+  "runs": [
+    {
+      "started_at": "2026-12-06T12:52:12+00:00",
+      "completed_at": "2026-12-06T12:52:13+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "insufficient_data",
+          "train_rows": 2874,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        },
+        {
+          "horizon_hours": 48,
+          "status": "insufficient_data",
+          "train_rows": 2787,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        },
+        {
+          "horizon_hours": 72,
+          "status": "insufficient_data",
+          "train_rows": 2689,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3668,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "insufficient_data"
+    },
+    {
+      "started_at": "2026-12-06T13:08:55+00:00",
+      "completed_at": "2026-12-06T13:08:57+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "insufficient_data",
+          "train_rows": 2874,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        },
+        {
+          "horizon_hours": 48,
+          "status": "insufficient_data",
+          "train_rows": 2787,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        },
+        {
+          "horizon_hours": 72,
+          "status": "insufficient_data",
+          "train_rows": 2689,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3668,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "insufficient_data"
+    },
+    {
+      "started_at": "2026-12-06T13:25:03+00:00",
+      "completed_at": "2026-12-06T13:25:05+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "insufficient_data",
+          "train_rows": 2874,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        },
+        {
+          "horizon_hours": 48,
+          "status": "insufficient_data",
+          "train_rows": 2787,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        },
+        {
+          "horizon_hours": 72,
+          "status": "insufficient_data",
+          "train_rows": 2689,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 3 validation stations."
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3668,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "insufficient_data"
+    },
+    {
+      "started_at": "2026-12-06T14:06:35+00:00",
+      "completed_at": "2026-12-06T14:06:35+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "insufficient_data",
+          "train_rows": 2836,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        },
+        {
+          "horizon_hours": 48,
+          "status": "insufficient_data",
+          "train_rows": 2753,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        },
+        {
+          "horizon_hours": 72,
+          "status": "insufficient_data",
+          "train_rows": 2653,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3631,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "insufficient_data"
+    },
+    {
+      "started_at": "2026-12-06T14:16:38+00:00",
+      "completed_at": "2026-12-06T14:16:47+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "promoted",
+          "best_candidate": "hist_gradient_boosting",
+          "candidate_mae": 16.859,
+          "candidate_rmse": 24.549,
+          "persistence_mae": 20.144,
+          "baseline_gain_pct": 16.31,
+          "previous_champion_mae_on_same_validation": null,
+          "challenger_gain_vs_champion_pct": null,
+          "promoted": true,
+          "promotion_reason": "Beats persistence baseline by the configured promotion margin.",
+          "train_rows": 2836,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_24h_20261206T141642Z_hist_gradient_boosting.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 16.859,
+              "rmse": 24.549
+            },
+            {
+              "model": "random_forest",
+              "mae": 20.204,
+              "rmse": 27.778
+            },
+            {
+              "model": "extra_trees",
+              "mae": 18.35,
+              "rmse": 25.185
+            }
+          ]
+        },
+        {
+          "horizon_hours": 48,
+          "status": "promoted",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.175,
+          "candidate_rmse": 26.738,
+          "persistence_mae": 20.869,
+          "baseline_gain_pct": 3.33,
+          "previous_champion_mae_on_same_validation": null,
+          "challenger_gain_vs_champion_pct": null,
+          "promoted": true,
+          "promotion_reason": "Beats persistence baseline by the configured promotion margin.",
+          "train_rows": 2753,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_48h_20261206T141644Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 21.429,
+              "rmse": 28.412
+            },
+            {
+              "model": "random_forest",
+              "mae": 25.77,
+              "rmse": 34.456
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.175,
+              "rmse": 26.738
+            }
+          ]
+        },
+        {
+          "horizon_hours": 72,
+          "status": "promoted",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.132,
+          "candidate_rmse": 26.507,
+          "persistence_mae": 24.132,
+          "baseline_gain_pct": 16.57,
+          "previous_champion_mae_on_same_validation": null,
+          "challenger_gain_vs_champion_pct": null,
+          "promoted": true,
+          "promotion_reason": "Beats persistence baseline by the configured promotion margin.",
+          "train_rows": 2653,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_72h_20261206T141646Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 21.48,
+              "rmse": 28.377
+            },
+            {
+              "model": "random_forest",
+              "mae": 25.81,
+              "rmse": 34.235
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.132,
+              "rmse": 26.507
+            }
+          ]
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3631,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "complete"
+    },
+    {
+      "started_at": "2026-12-06T15:32:12+00:00",
+      "completed_at": "2026-12-06T15:32:16+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "insufficient_data",
+          "train_rows": 2834,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        },
+        {
+          "horizon_hours": 48,
+          "status": "insufficient_data",
+          "train_rows": 2751,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        },
+        {
+          "horizon_hours": 72,
+          "status": "insufficient_data",
+          "train_rows": 2651,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3629,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "insufficient_data"
+    },
+    {
+      "started_at": "2026-12-06T15:32:29+00:00",
+      "completed_at": "2026-12-06T15:32:33+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "insufficient_data",
+          "train_rows": 2834,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        },
+        {
+          "horizon_hours": 48,
+          "status": "insufficient_data",
+          "train_rows": 2751,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        },
+        {
+          "horizon_hours": 72,
+          "status": "insufficient_data",
+          "train_rows": 2651,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "reason": "Need at least 1500 train rows, 400 validation rows and 10 validation stations."
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3629,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "insufficient_data"
+    },
+    {
+      "started_at": "2026-12-06T15:35:31+00:00",
+      "completed_at": "2026-12-06T15:35:47+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "challenger_saved",
+          "best_candidate": "hist_gradient_boosting",
+          "candidate_mae": 18.35,
+          "candidate_rmse": 25.615,
+          "persistence_mae": 20.144,
+          "baseline_gain_pct": 8.9,
+          "previous_champion_mae_on_same_validation": 16.859,
+          "challenger_gain_vs_champion_pct": -8.85,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2834,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_24h_20261206T153539Z_hist_gradient_boosting.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 18.35,
+              "rmse": 25.615
+            },
+            {
+              "model": "random_forest",
+              "mae": 20.787,
+              "rmse": 28.245
+            },
+            {
+              "model": "extra_trees",
+              "mae": 18.355,
+              "rmse": 25.454
+            }
+          ]
+        },
+        {
+          "horizon_hours": 48,
+          "status": "challenger_saved",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.602,
+          "candidate_rmse": 27.132,
+          "persistence_mae": 20.869,
+          "baseline_gain_pct": 1.28,
+          "previous_champion_mae_on_same_validation": 20.175,
+          "challenger_gain_vs_champion_pct": -2.11,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2751,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_48h_20261206T153543Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 20.88,
+              "rmse": 27.694
+            },
+            {
+              "model": "random_forest",
+              "mae": 25.006,
+              "rmse": 33.432
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.602,
+              "rmse": 27.132
+            }
+          ]
+        },
+        {
+          "horizon_hours": 72,
+          "status": "challenger_saved",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.823,
+          "candidate_rmse": 27.469,
+          "persistence_mae": 24.132,
+          "baseline_gain_pct": 13.71,
+          "previous_champion_mae_on_same_validation": 20.132,
+          "challenger_gain_vs_champion_pct": -3.43,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2651,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_72h_20261206T153547Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 22.233,
+              "rmse": 29.211
+            },
+            {
+              "model": "random_forest",
+              "mae": 26.384,
+              "rmse": 35.939
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.823,
+              "rmse": 27.469
+            }
+          ]
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3629,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "no_model_promoted"
+    },
+    {
+      "started_at": "2026-12-06T15:42:22+00:00",
+      "completed_at": "2026-12-06T15:42:37+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "challenger_saved",
+          "best_candidate": "hist_gradient_boosting",
+          "candidate_mae": 18.35,
+          "candidate_rmse": 25.615,
+          "persistence_mae": 20.144,
+          "baseline_gain_pct": 8.9,
+          "previous_champion_mae_on_same_validation": 16.859,
+          "challenger_gain_vs_champion_pct": -8.85,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2834,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_24h_20261206T154230Z_hist_gradient_boosting.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 18.35,
+              "rmse": 25.615
+            },
+            {
+              "model": "random_forest",
+              "mae": 20.787,
+              "rmse": 28.245
+            },
+            {
+              "model": "extra_trees",
+              "mae": 18.355,
+              "rmse": 25.454
+            }
+          ]
+        },
+        {
+          "horizon_hours": 48,
+          "status": "challenger_saved",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.602,
+          "candidate_rmse": 27.132,
+          "persistence_mae": 20.869,
+          "baseline_gain_pct": 1.28,
+          "previous_champion_mae_on_same_validation": 20.175,
+          "challenger_gain_vs_champion_pct": -2.11,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2751,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_48h_20261206T154233Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 20.88,
+              "rmse": 27.694
+            },
+            {
+              "model": "random_forest",
+              "mae": 25.006,
+              "rmse": 33.432
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.602,
+              "rmse": 27.132
+            }
+          ]
+        },
+        {
+          "horizon_hours": 72,
+          "status": "challenger_saved",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.823,
+          "candidate_rmse": 27.469,
+          "persistence_mae": 24.132,
+          "baseline_gain_pct": 13.71,
+          "previous_champion_mae_on_same_validation": 20.132,
+          "challenger_gain_vs_champion_pct": -3.43,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2651,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_72h_20261206T154237Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 22.233,
+              "rmse": 29.211
+            },
+            {
+              "model": "random_forest",
+              "mae": 26.384,
+              "rmse": 35.939
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.823,
+              "rmse": 27.469
+            }
+          ]
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3629,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "no_model_promoted"
+    },
+    {
+      "started_at": "2026-12-06T15:54:27+00:00",
+      "completed_at": "2026-12-06T15:54:47+00:00",
+      "results": [
+        {
+          "horizon_hours": 24,
+          "status": "challenger_saved",
+          "best_candidate": "hist_gradient_boosting",
+          "candidate_mae": 18.35,
+          "candidate_rmse": 25.615,
+          "persistence_mae": 20.144,
+          "baseline_gain_pct": 8.9,
+          "previous_champion_mae_on_same_validation": 16.859,
+          "challenger_gain_vs_champion_pct": -8.85,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2834,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_24h_20261206T155437Z_hist_gradient_boosting.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 18.35,
+              "rmse": 25.615
+            },
+            {
+              "model": "random_forest",
+              "mae": 20.787,
+              "rmse": 28.245
+            },
+            {
+              "model": "extra_trees",
+              "mae": 18.355,
+              "rmse": 25.454
+            }
+          ]
+        },
+        {
+          "horizon_hours": 48,
+          "status": "challenger_saved",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.602,
+          "candidate_rmse": 27.132,
+          "persistence_mae": 20.869,
+          "baseline_gain_pct": 1.28,
+          "previous_champion_mae_on_same_validation": 20.175,
+          "challenger_gain_vs_champion_pct": -2.11,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2751,
+          "validation_rows": 587,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_48h_20261206T155442Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 20.88,
+              "rmse": 27.694
+            },
+            {
+              "model": "random_forest",
+              "mae": 25.006,
+              "rmse": 33.432
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.602,
+              "rmse": 27.132
+            }
+          ]
+        },
+        {
+          "horizon_hours": 72,
+          "status": "challenger_saved",
+          "best_candidate": "extra_trees",
+          "candidate_mae": 20.823,
+          "candidate_rmse": 27.469,
+          "persistence_mae": 24.132,
+          "baseline_gain_pct": 13.71,
+          "previous_champion_mae_on_same_validation": 20.132,
+          "challenger_gain_vs_champion_pct": -3.43,
+          "promoted": false,
+          "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+          "train_rows": 2651,
+          "validation_rows": 590,
+          "train_stations": 2,
+          "validation_stations": 2,
+          "candidate_file": "candidates/aai_72h_20261206T155446Z_extra_trees.joblib",
+          "candidate_scores": [
+            {
+              "model": "hist_gradient_boosting",
+              "mae": 22.233,
+              "rmse": 29.211
+            },
+            {
+              "model": "random_forest",
+              "mae": 26.384,
+              "rmse": 35.939
+            },
+            {
+              "model": "extra_trees",
+              "mae": 20.823,
+              "rmse": 27.469
+            }
+          ]
+        }
+      ],
+      "max_observation_time": "2026-12-05 21:00:00",
+      "validation_start": "2026-11-21 21:00:00",
+      "data_rows": 3629,
+      "stations": 2,
+      "out_of_scope_rows_excluded": 0,
+      "pilot_scope": {
+        "reference_id": "dwarka_nsit_cpcb",
+        "latitude": 28.60909,
+        "longitude": 77.0325413,
+        "radius_km": 8.0
+      },
+      "sklearn_version": "1.6.1",
+      "promotion_status": "no_model_promoted"
+    }
+  ],
+  "pilot_scope": {
+    "reference_id": "dwarka_nsit_cpcb",
+    "latitude": 28.60909,
+    "longitude": 77.0325413,
+    "radius_km": 8.0
+  },
+  "last_run": {
+    "started_at": "2026-12-06T15:54:27+00:00",
+    "completed_at": "2026-12-06T15:54:47+00:00",
+    "results": [
+      {
+        "horizon_hours": 24,
+        "status": "challenger_saved",
+        "best_candidate": "hist_gradient_boosting",
+        "candidate_mae": 18.35,
+        "candidate_rmse": 25.615,
+        "persistence_mae": 20.144,
+        "baseline_gain_pct": 8.9,
+        "previous_champion_mae_on_same_validation": 16.859,
+        "challenger_gain_vs_champion_pct": -8.85,
+        "promoted": false,
+        "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+        "train_rows": 2834,
+        "validation_rows": 590,
+        "train_stations": 2,
+        "validation_stations": 2,
+        "candidate_file": "candidates/aai_24h_20261206T155437Z_hist_gradient_boosting.joblib",
+        "candidate_scores": [
+          {
+            "model": "hist_gradient_boosting",
+            "mae": 18.35,
+            "rmse": 25.615
+          },
+          {
+            "model": "random_forest",
+            "mae": 20.787,
+            "rmse": 28.245
+          },
+          {
+            "model": "extra_trees",
+            "mae": 18.355,
+            "rmse": 25.454
+          }
+        ]
+      },
+      {
+        "horizon_hours": 48,
+        "status": "challenger_saved",
+        "best_candidate": "extra_trees",
+        "candidate_mae": 20.602,
+        "candidate_rmse": 27.132,
+        "persistence_mae": 20.869,
+        "baseline_gain_pct": 1.28,
+        "previous_champion_mae_on_same_validation": 20.175,
+        "challenger_gain_vs_champion_pct": -2.11,
+        "promoted": false,
+        "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+        "train_rows": 2751,
+        "validation_rows": 587,
+        "train_stations": 2,
+        "validation_stations": 2,
+        "candidate_file": "candidates/aai_48h_20261206T155442Z_extra_trees.joblib",
+        "candidate_scores": [
+          {
+            "model": "hist_gradient_boosting",
+            "mae": 20.88,
+            "rmse": 27.694
+          },
+          {
+            "model": "random_forest",
+            "mae": 25.006,
+            "rmse": 33.432
+          },
+          {
+            "model": "extra_trees",
+            "mae": 20.602,
+            "rmse": 27.132
+          }
+        ]
+      },
+      {
+        "horizon_hours": 72,
+        "status": "challenger_saved",
+        "best_candidate": "extra_trees",
+        "candidate_mae": 20.823,
+        "candidate_rmse": 27.469,
+        "persistence_mae": 24.132,
+        "baseline_gain_pct": 13.71,
+        "previous_champion_mae_on_same_validation": 20.132,
+        "challenger_gain_vs_champion_pct": -3.43,
+        "promoted": false,
+        "promotion_reason": "Current champion retained; challenger did not improve by the required margin.",
+        "train_rows": 2651,
+        "validation_rows": 590,
+        "train_stations": 2,
+        "validation_stations": 2,
+        "candidate_file": "candidates/aai_72h_20261206T155446Z_extra_trees.joblib",
+        "candidate_scores": [
+          {
+            "model": "hist_gradient_boosting",
+            "mae": 22.233,
+            "rmse": 29.211
+          },
+          {
+            "model": "random_forest",
+            "mae": 26.384,
+            "rmse": 35.939
+          },
+          {
+            "model": "extra_trees",
+            "mae": 20.823,
+            "rmse": 27.469
+          }
+        ]
+      }
+    ],
+    "max_observation_time": "2026-12-05 21:00:00",
+    "validation_start": "2026-11-21 21:00:00",
+    "data_rows": 3629,
+    "stations": 2,
+    "out_of_scope_rows_excluded": 0,
+    "pilot_scope": {
+      "reference_id": "dwarka_nsit_cpcb",
+      "latitude": 28.60909,
+      "longitude": 77.0325413,
+      "radius_km": 8.0
+    },
+    "sklearn_version": "1.6.1",
+    "promotion_status": "no_model_promoted"
+  }
+}

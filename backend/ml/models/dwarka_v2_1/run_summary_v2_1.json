@@ -1,0 +1,20 @@
+{
+  "station_id": "site_115",
+  "station_name": "NSIT Dwarka, Delhi - CPCB",
+  "data_path": "/kaggle/input/datasets/adityabansal260808/lalabbb/f7d16626-68d5-4de3-b6e6-e6a1b8831db3.csv",
+  "sklearn_version": "1.6.1",
+  "horizons_hours": [
+    24,
+    48,
+    72
+  ],
+  "target": "PM2.5 (ug/m3)",
+  "input_gap_handling": "forward fill up to 3 hours; target never filled",
+  "metrics_file": "/kaggle/working/model_metrics_v2_1.csv",
+  "validation_file": "/kaggle/working/validation_results_v2_1.csv",
+  "models": {
+    "24": "/kaggle/working/vayucommand_pm25_24h_v2_1.pkl",
+    "48": "/kaggle/working/vayucommand_pm25_48h_v2_1.pkl",
+    "72": "/kaggle/working/vayucommand_pm25_72h_v2_1.pkl"
+  }
+}

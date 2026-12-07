@@ -1,0 +1,49 @@
+# Render Blueprint: New > Blueprint > select repo. Secrets (sync:false) are asked in the dashboard.
+services:
+  - type: web
+    name: vayucommand-aeris
+    runtime: docker
+    plan: starter            # a persistent disk needs a paid plan
+    healthCheckPath: /health
+    numInstances: 1          # keep 1: SQLite + in-memory streams
+    disk:
+      name: vayu-data
+      mountPath: /data
+      sizeGB: 2
+    envVars:
+      - key: VAYU_DATA_DIR
+        value: /data
+      - key: AAI_AUTO_LEARNING
+        value: "true"
+      - key: AAI_AUTO_BOOTSTRAP
+        value: "true"
+      - key: SUPABASE_SYNC_ENABLED
+        value: "true"
+      - key: VAYU_JWT_SECRET
+        sync: false
+      - key: VAYU_INGEST_API_KEY
+        sync: false
+      - key: VAYU_DEMO_PASSWORD
+        sync: false
+      - key: OPENAQ_API_KEY
+        sync: false
+      - key: AERIS_WAQI_MAP_KEY
+        sync: false
+      - key: FIRMS_MAP_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_JWT
+        sync: false
+      - key: VAYU_PILOT_NAME
+        sync: false
+      - key: VAYU_PILOT_LAT
+        sync: false
+      - key: VAYU_PILOT_LON
+        sync: false
+      - key: VAYU_PILOT_RADIUS_KM
+        sync: false

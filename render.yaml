@@ -1,0 +1,31 @@
+# Render Blueprint (FREE plan). New > Blueprint > select repo. Secrets (sync:false) are asked in the dashboard.
+services:
+  - type: web
+    name: vayucommand-aeris
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - {key: VAYU_DATA_DIR, value: /tmp/vayu-data}
+      - {key: VAYU_LOW_MEMORY, value: "true"}
+      - {key: AAI_AUTO_LEARNING, value: "false"}
+      - {key: AAI_AUTO_BOOTSTRAP, value: "false"}
+      - {key: VAYU_ENABLE_LOCAL_VISION, value: "false"}
+      - {key: SUPABASE_SYNC_ENABLED, value: "true"}
+      - {key: VAYU_BACKUP_ENABLED, value: "true"}
+      - {key: MALLOC_ARENA_MAX, value: "2"}
+      - {key: OMP_NUM_THREADS, value: "1"}
+      - {key: VAYU_JWT_SECRET, sync: false}
+      - {key: VAYU_INGEST_API_KEY, sync: false}
+      - {key: VAYU_DEMO_PASSWORD, sync: false}
+      - {key: OPENAQ_API_KEY, sync: false}
+      - {key: AERIS_WAQI_MAP_KEY, sync: false}
+      - {key: FIRMS_MAP_KEY, sync: false}
+      - {key: SUPABASE_URL, sync: false}
+      - {key: SUPABASE_PUBLISHABLE_KEY, sync: false}
+      - {key: SUPABASE_SECRET_KEY, sync: false}
+      - {key: SUPABASE_SERVICE_ROLE_JWT, sync: false}
+      - {key: VAYU_PILOT_NAME, sync: false}
+      - {key: VAYU_PILOT_LAT, sync: false}
+      - {key: VAYU_PILOT_LON, sync: false}
+      - {key: VAYU_PILOT_RADIUS_KM, sync: false}

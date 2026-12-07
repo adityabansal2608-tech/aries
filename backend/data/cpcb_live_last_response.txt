@@ -1,0 +1,1 @@
+{"country": [{"stateId": "Delhi", "citiesInState": [{"cityId": "Delhi", "stationsInCity": [{"stationName": "NSIT Dwarka, Delhi - CPCB", "siteId": "site_14922", "latitude": 28.60909, "longitude": 77.0325413, "lastUpdate": "07-12-2026 16:31:56", "airQualityIndexValue": "231", "pollutants": [{"indexId": "PM2.5", "avg": "140"}]}]}]}]}
