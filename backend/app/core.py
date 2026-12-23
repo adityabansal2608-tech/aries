@@ -237,9 +237,13 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 # --------------------------------------------------------------------------- jwt / rbac
-def issue_token(user: dict) -> str:
+def issue_token(user: dict, extra_claims: dict | None = None) -> str:
     payload = dict(sub=user["username"], role=user["role"], uid=user["id"],
                    iat=int(time.time()), exp=int(time.time()) + JWT_TTL_S, jti=uuid.uuid4().hex)
+    # Additional claims are used only for constrained public-demo context (for
+    # example the selected read-only portal profile), never to elevate RBAC role.
+    if extra_claims:
+        payload.update(extra_claims)
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
 
@@ -282,5 +286,10 @@ def create_user(username: str, full_name: str, role: str, password: str | None =
 
 
 def public_user(u: dict) -> dict:
-    return dict(id=u["id"], username=u["username"], full_name=u["full_name"], role=u["role"],
-                language=u.get("language", "en"))
+    out = dict(id=u["id"], username=u["username"], full_name=u["full_name"], role=u["role"],
+               language=u.get("language", "en"))
+    # Only non-sensitive display metadata is returned for public demo sessions.
+    for key in ("workspace_role", "demo_profile", "access"):
+        if u.get(key) is not None:
+            out[key] = u[key]
+    return out

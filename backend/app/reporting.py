@@ -332,10 +332,20 @@ def get(code: str) -> dict:
 
 
 def public_view(code: str) -> dict:
+    """Return a public-safe report summary without resident or staff free-text."""
     r = get(code)
-    return dict(code=r["code"], kind=r["kind"], status=r["status"], created_clock=r["created_clock"], zone_id=r["zone_id"],
-                events=[dict(ts_real=e["ts_real"], status=e["status"], note=e["note"]) for e in r["events"]],
-                resolution_note=r["resolution_note"])
+    return dict(
+        code=r["code"],
+        kind=r["kind"],
+        status=r["status"],
+        created_clock=r["created_clock"],
+        zone_id=r["zone_id"],
+        events=[
+            dict(ts_real=e["ts_real"], status=e["status"], note="Status updated.")
+            for e in r["events"]
+        ],
+        resolution_note=None,
+    )
 
 
 def list_reports(user: dict, mine_only=False):

@@ -43,6 +43,40 @@ app = FastAPI(title="VayuCommand AERIS Dwarka API", version="R5")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 
+# Public judge-demo profiles. These are presentation identities only: every
+# token remains backend role "guest" and read-only. Inspector tasks are filtered
+# to the selected seeded inspector; citizen profiles see anonymised area summaries.
+PUBLIC_DEMO_PROFILES = {
+    "commander": {
+        "portal": "commander",
+        "label": "Zone Commander · Public Demo",
+        "description": "Read-only access to live Dwarka environmental intelligence.",
+    },
+    "inspector_ravi": {
+        "portal": "inspector",
+        "label": "Ravi Kumar · Inspector Demo",
+        "description": "Read-only view of real Dwarka tasks assigned to this seeded inspector account.",
+        "assignee": "inspector_ravi",
+    },
+    "inspector_sana": {
+        "portal": "inspector",
+        "label": "Sana Khan · Inspector Demo",
+        "description": "Read-only view of real Dwarka tasks assigned to this seeded inspector account.",
+        "assignee": "inspector_sana",
+    },
+    "citizen_amit": {
+        "portal": "citizen",
+        "label": "Amit Verma · Resident Demo",
+        "description": "Live Dwarka air-quality data and anonymised neighbourhood report summaries.",
+    },
+    "citizen_public": {
+        "portal": "citizen",
+        "label": "Dwarka Community Resident",
+        "description": "Public neighbourhood view using the same live Dwarka environmental feeds.",
+    },
+}
+
+
 @app.get("/health")
 def health():
     """Lightweight process health endpoint for local startup checks."""
@@ -62,8 +96,18 @@ def current_user(authorization: Optional[str] = Header(None)) -> dict:
     if not u or not u["active"]:
         raise ApiError(401, "User not found or inactive", "no_auth")
     if u["username"] == "judge_guest":
+        profile_key = payload.get("demo_profile") or "commander"
+        profile = PUBLIC_DEMO_PROFILES.get(profile_key)
+        if not profile:
+            raise ApiError(401, "Invalid public demo profile", "no_auth")
         u = dict(u)
-        u["role"] = "guest"
+        u["role"] = "guest"  # Never elevate the signed token to an operational role.
+        u["workspace_role"] = profile["portal"]
+        u["demo_profile"] = profile_key
+        u["access"] = "read_only"
+        u["full_name"] = profile["label"]
+        if profile.get("assignee"):
+            u["demo_assignee"] = profile["assignee"]
     return u
 
 
@@ -150,18 +194,62 @@ def login(body: LoginBody):
     return dict(token=issue_token(u), user=public_user(u))
 
 
-@app.post("/api/auth/demo")
-def public_demo_login():
-    """Issue a restricted public judge token; no staff credentials are exposed."""
+class DemoLoginBody(BaseModel):
+    portal: str = "commander"
+    profile: str = "commander"
+
+
+@app.get("/api/auth/demo/profiles")
+def public_demo_profiles(portal: str = Query(...)):
+    """List safe, pre-approved public demo views. No account directory is exposed."""
     enabled = os.getenv("AERIS_PUBLIC_DEMO_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
     if not enabled:
         raise ApiError(404, "Public demo access is disabled", "demo_disabled")
-    u = get_user_by_username("judge_guest")
-    if not u or not u["active"] or u["role"] != "citizen":
+    if portal not in {"commander", "inspector", "citizen"}:
+        raise ApiError(422, "Unknown AERIS workspace", "invalid_demo_portal")
+    profiles = [
+        {"id": key, "label": item["label"], "description": item["description"]}
+        for key, item in PUBLIC_DEMO_PROFILES.items()
+        if item["portal"] == portal
+    ]
+    return {"portal": portal, "access": "read_only", "profiles": profiles}
+
+
+@app.post("/api/auth/demo")
+def public_demo_login(body: Optional[DemoLoginBody] = None):
+    """Issue a restricted public judge token for the selected AERIS workspace/profile."""
+    enabled = os.getenv("AERIS_PUBLIC_DEMO_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+    if not enabled:
+        raise ApiError(404, "Public demo access is disabled", "demo_disabled")
+    portal = (body.portal if body else "commander").strip().lower()
+    profile_key = (body.profile if body else "commander").strip()
+    profile = PUBLIC_DEMO_PROFILES.get(profile_key)
+    if portal not in {"commander", "inspector", "citizen"} or not profile or profile["portal"] != portal:
+        raise ApiError(422, "Choose a valid public demo profile for this workspace", "invalid_demo_profile")
+
+    # Inspector profiles are limited to known seeded accounts. Never accept an
+    # arbitrary assignee supplied by the browser.
+    if profile.get("assignee"):
+        assignee = get_user_by_username(profile["assignee"])
+        if not assignee or not assignee["active"] or assignee["role"] != "inspector":
+            raise ApiError(503, "The selected inspector demo profile is unavailable", "demo_profile_unavailable")
+
+    demo_user = get_user_by_username("judge_guest")
+    if not demo_user or not demo_user["active"] or demo_user["role"] != "citizen":
         raise ApiError(503, "Public demo account is unavailable", "demo_unavailable")
-    guest = dict(u)
+
+    guest = dict(demo_user)
     guest["role"] = "guest"
-    return dict(token=issue_token(guest), user=public_user(guest), access="read_only")
+    guest["workspace_role"] = portal
+    guest["demo_profile"] = profile_key
+    guest["access"] = "read_only"
+    guest["full_name"] = profile["label"]
+    if profile.get("assignee"):
+        guest["demo_assignee"] = profile["assignee"]
+
+    token = issue_token(guest, extra_claims={"demo_profile": profile_key})
+    return dict(token=token, user=public_user(guest), access="read_only",
+                workspace=portal, profile=profile_key)
 
 
 @app.get("/api/auth/me")
@@ -461,6 +549,53 @@ def team_inspectors(user=Depends(current_user)):
 @app.get("/api/tasks")
 def tasks(zone_id: Optional[str] = None, assignee: Optional[str] = None, status: Optional[str] = None,
           user=Depends(current_user)):
+    if user["role"] == "guest":
+        # Public inspector profiles may view only the real tasks assigned to the
+        # pre-approved inspector identity in their signed token. Commander can
+        # view a limited, anonymised Dwarka task summary. No write route accepts guest.
+        demo_portal = user.get("workspace_role")
+        if demo_portal == "inspector":
+            selected_assignee = user.get("demo_assignee")
+            if not selected_assignee:
+                raise ApiError(403, "No inspector profile is selected", "demo_profile_required")
+            rows = OPS.list_tasks(zone=zone_id, assignee=selected_assignee, status=status)
+        elif demo_portal == "commander":
+            rows = OPS.list_tasks(zone=PILOT.PILOT_ZONE_ID, status=status)
+        elif demo_portal == "citizen":
+            return []
+        else:
+            raise ApiError(403, "Field tasks are not available in this public workspace", "read_only_demo")
+
+        public_rows = []
+        for task in rows:
+            if task.get("report_is_demo") not in (False, 0):
+                continue
+            lat, lon = task.get("report_lat"), task.get("report_lon")
+            if not PILOT.within_pilot_scope(lat, lon):
+                continue
+            # Explicit allow-list: omit resident descriptions, photos, GPS evidence,
+            # internal findings and contact/account details from anonymous sessions.
+            public_rows.append({
+                "id": task.get("id"),
+                "zone_id": task.get("zone_id"),
+                "zone_name": task.get("zone_name"),
+                "category": task.get("category"),
+                "title": task.get("title"),
+                "priority": task.get("priority"),
+                "priority_reason": task.get("priority_reason"),
+                "status": task.get("status"),
+                "due_clock": task.get("due_clock"),
+                "created_real": task.get("created_real"),
+                "assignee": (PUBLIC_DEMO_PROFILES.get(user.get("demo_profile"), {}).get("label")
+                             if demo_portal == "inspector" else "Field Operations"),
+                "report_code": task.get("report_code"),
+                "report_is_demo": 0,
+                "report_lat": round(float(lat), 2),
+                "report_lon": round(float(lon), 2),
+                "is_field_task": bool(task.get("is_field_task")),
+                "description": "Resident details are hidden in the public demo.",
+            })
+        return public_rows
     require_role(user, *STAFF)
     return OPS.list_tasks(zone_id, assignee, status)
 
@@ -606,7 +741,48 @@ def submit_report(body: ReportBody, user=Depends(optional_user)):
 @app.get("/api/reports")
 def list_reports(mine: bool = False, user=Depends(current_user)):
     if user["role"] == "guest":
-        raise ApiError(403, "Individual resident reports are not available in the public demo", "read_only_demo")
+        # Read-only neighbourhood summaries use real non-demo reports, but never
+        # expose reporter IDs, contact details, free-text descriptions or photos.
+        sql = (
+            "SELECT r.id, r.code, r.kind, r.lat, r.lon, r.zone_id, r.status, "
+            "r.created_real, r.linked_task_id, t.assignee AS assigned_to, "
+            "t.status AS linked_task_status "
+            "FROM reports r LEFT JOIN tasks t ON t.id=r.linked_task_id "
+            "WHERE COALESCE(r.is_demo,0)=0"
+        )
+        args = []
+        if user.get("workspace_role") == "inspector":
+            selected_assignee = user.get("demo_assignee")
+            if not selected_assignee:
+                raise ApiError(403, "No inspector profile is selected", "demo_profile_required")
+            sql += " AND t.assignee=?"
+            args.append(selected_assignee)
+        sql += " ORDER BY r.id DESC LIMIT 40"
+        rows = q(sql, args)
+        result = []
+        for row in rows:
+            lat, lon = row.get("lat"), row.get("lon")
+            if not PILOT.within_pilot_scope(lat, lon):
+                continue
+            kind_label = str(row.get("kind") or "Neighbourhood report").replace("_", " ").title()
+            result.append({
+                "id": row.get("id"),
+                "code": row.get("code"),
+                "kind": row.get("kind"),
+                "description": f"{kind_label} report · personal details hidden in public demo.",
+                "lat": round(float(lat), 2),
+                "lon": round(float(lon), 2),
+                "zone_id": row.get("zone_id"),
+                "status": row.get("status"),
+                "created_real": row.get("created_real"),
+                "linked_task_id": row.get("linked_task_id"),
+                "assigned_to": None,
+                "linked_task_status": row.get("linked_task_status"),
+                "auto_assigned": bool(row.get("linked_task_id") and row.get("linked_task_status")),
+                "photo_url": None,
+                "is_demo": 0,
+            })
+        return result
     return REPORTING.list_reports(user, mine_only=mine)
 
 
