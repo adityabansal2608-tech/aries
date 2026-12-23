@@ -2355,6 +2355,8 @@ out geom qt;`;
     }
 
     function askPasscode() {
+      // Public judge sessions are read-only and must never be prompted for staff passcodes.
+      if (stateApi.user?.access === 'read_only') return Promise.resolve(null);
       return new Promise(resolve => {
         const box = document.createElement('div');
         box.className = 'fixed inset-0 z-[2000] flex items-center justify-center bg-stone-900/50 p-4';
@@ -2375,6 +2377,10 @@ out geom qt;`;
     let staffPass = '';
     try { staffPass = sessionStorage.getItem('aeris_pass') || ''; } catch (_) { }
     async function staffRpc(name, args) {
+      // Prevent any public judge session from reaching staff-only Supabase RPCs.
+      if (stateApi.user?.access === 'read_only') {
+        throw new Error('This public AERIS demo is read-only. Staff operations are disabled.');
+      }
       if (!staffPass) {
         const entered = await askPasscode();
         if (!entered) throw new Error('Cancelled');
@@ -3978,13 +3984,14 @@ out geom qt;`;
   const $ = (id) => document.getElementById(id);
   const token = () => { try { return localStorage.getItem('vt') || ''; } catch (_) { return ''; } };
   const authHeaders = (extra = {}) => Object.assign({}, extra, token() ? { Authorization: 'Bearer ' + token() } : {});
-  const allowedRole = {
-    commander: ['admin', 'officer'],
-    inspector: ['inspector'],
-    citizen: ['citizen']
-  };
   const api = async (path, options = {}) => {
     const opts = Object.assign({}, options);
+    const method = String(opts.method || 'GET').toUpperCase();
+    if (stateApi.user?.access === 'read_only' &&
+        !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
+        path !== '/api/auth/demo') {
+      throw new Error('This public AERIS demo is read-only. Operational changes are disabled.');
+    }
     opts.headers = authHeaders(Object.assign({}, opts.headers || {}));
     if (opts.body && typeof opts.body !== 'string' && !(opts.body instanceof FormData)) {
       opts.headers['Content-Type'] = 'application/json';
@@ -4025,66 +4032,99 @@ out geom qt;`;
   const withinPilotScope = (lat, lon) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lon)) &&
     haversineKm(Number(lat), Number(lon), Number(pilotScope().latitude), Number(pilotScope().longitude)) <= pilotRadiusKm();
 
-  // AERIS login overlay. Existing role selection remains unchanged; credentials are
-  // validated by VayuCommand instead of an embedded/shared demo password.
-  function loginModal(role, message = '') {
+  // Public judge-demo profile chooser. Demo profiles are presentation identities;
+  // the server token always retains the restricted "guest" RBAC role.
+  async function chooseDemoProfile(role) {
+    const result = await api('/api/auth/demo/profiles?portal=' + encodeURIComponent(role));
+    const profiles = Array.isArray(result.profiles) ? result.profiles : [];
+    if (!profiles.length) throw new Error('No public demo profile is available for this workspace.');
+
     return new Promise(resolve => {
       const overlay = document.createElement('div');
       overlay.className = 'fixed inset-0 z-[3000] flex items-center justify-center p-4';
-      overlay.style.background = 'rgba(31,26,20,.62)';
+      overlay.style.background = 'rgba(31,26,20,.68)';
+      const title = role === 'inspector' ? 'Choose an Inspector' : 'Choose a Resident view';
       overlay.innerHTML = `
-        <form id="vcLoginForm" class="w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl border" style="background:var(--bg-card-solid);border-color:var(--border-subtle)">
-          <div class="flex items-center justify-between gap-3">
-            <div><div class="text-[10px] font-mono-tech font-bold tracking-widest" style="color:var(--accent)">VAYUCOMMAND SECURE ACCESS</div>
-              <h2 class="text-xl font-extrabold mt-1" style="color:var(--text-main)">Sign in to AERIS</h2>
-              <p class="text-xs mt-1" style="color:var(--text-muted)">Role selected: <strong>${escapeHtml(({commander:'Zone Commander',inspector:'Field Inspector',citizen:'Citizen / Resident'})[role] || role)}</strong></p></div>
-            <div class="w-11 h-11 rounded-2xl flex items-center justify-center" style="background:var(--primary-soft);color:var(--primary)"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+        <section class="w-full max-w-lg rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl border"
+                 style="background:var(--bg-card-solid);border-color:var(--border-subtle)">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="text-[10px] font-mono-tech font-bold tracking-widest" style="color:var(--accent)">PUBLIC JUDGE DEMO</div>
+              <h2 class="text-xl font-extrabold mt-1" style="color:var(--text-main)">${escapeHtml(title)}</h2>
+              <p class="text-xs mt-1" style="color:var(--text-muted)">No username or password required. Choose a read-only view of real available Dwarka data.</p>
+            </div>
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center"
+                 style="background:var(--primary-soft);color:var(--primary)"><i data-lucide="${role === 'inspector' ? 'hard-hat' : 'trees'}" class="w-5 h-5"></i></div>
           </div>
-          ${message ? `<div class="rounded-xl border border-red-300 bg-red-50 text-red-900 p-3 text-xs font-bold" id="vcLoginMessage">${escapeHtml(message)}</div>` : '<div id="vcLoginMessage" class="hidden"></div>'}
-          <label class="block space-y-1"><span class="text-xs font-bold" style="color:var(--text-main)">Username</span><input name="username" autocomplete="username" required class="w-full rounded-xl border px-3 py-3 text-sm" style="background:var(--bg-canvas);border-color:var(--border-subtle);color:var(--text-main)" placeholder="Your VayuCommand username" /></label>
-          <label class="block space-y-1"><span class="text-xs font-bold" style="color:var(--text-main)">Password</span><input name="password" type="password" autocomplete="current-password" required class="w-full rounded-xl border px-3 py-3 text-sm" style="background:var(--bg-canvas);border-color:var(--border-subtle);color:var(--text-main)" placeholder="Your password" /></label>
-          <div class="flex gap-2 pt-1"><button type="button" id="vcLoginCancel" class="flex-1 rounded-xl border py-3 text-xs font-extrabold" style="border-color:var(--border-subtle);color:var(--text-muted)">Cancel</button><button type="submit" id="vcLoginSubmit" class="flex-1 rounded-xl btn-primary py-3 text-xs font-extrabold">Sign in &amp; Continue</button></div>
-          <p class="text-[10px] leading-relaxed" style="color:var(--text-muted)">Authentication is handled by the local VayuCommand server. Credentials are not stored by this page; only the session token is kept for the signed-in session.</p>
-        </form>`;
+          <div class="space-y-2">
+            ${profiles.map(p => `
+              <button type="button" data-demo-profile="${escapeHtml(p.id)}"
+                class="w-full text-left rounded-2xl border p-4 transition hover:shadow-md"
+                style="background:var(--bg-canvas);border-color:var(--border-subtle)">
+                <span class="block text-sm font-extrabold" style="color:var(--text-main)">${escapeHtml(p.label)}</span>
+                <span class="block text-xs mt-1" style="color:var(--text-muted)">${escapeHtml(p.description || 'Read-only public AERIS view.')}</span>
+              </button>`).join('')}
+          </div>
+          <button type="button" id="vcDemoProfileCancel"
+            class="w-full rounded-xl border py-3 text-xs font-extrabold"
+            style="border-color:var(--border-subtle);color:var(--text-muted)">Cancel</button>
+          <p class="text-[10px]" style="color:var(--text-muted)">Live environmental feeds are used where available. Private resident details and all write actions stay protected.</p>
+        </section>`;
       document.body.appendChild(overlay);
       if (window.lucide) window.lucide.createIcons();
       const finish = value => { overlay.remove(); resolve(value); };
-      $('vcLoginCancel').onclick = () => finish(null);
-      overlay.querySelector('input[name="username"]').focus();
-      $('vcLoginForm').onsubmit = async event => {
-        event.preventDefault();
-        const btn = $('vcLoginSubmit');
-        const form = event.currentTarget;
-        btn.disabled = true; btn.textContent = 'Checking…';
-        try {
-          const data = await api('/api/auth/login', { method:'POST', body: {
-            username: form.username.value.trim(), password: form.password.value
-          }});
-          if (!data.user || !(allowedRole[role] || []).includes(data.user.role)) {
-            throw new Error('This account is not authorised for the selected AERIS role. Sign in with a matching account.');
-          }
-          try { localStorage.setItem('vt', data.token); } catch (_) {}
-          stateApi.user = data.user;
-          finish(data.user);
-        } catch (error) {
-          const box = $('vcLoginMessage');
-          box.className = 'rounded-xl border border-red-300 bg-red-50 text-red-900 p-3 text-xs font-bold';
-          box.textContent = error.message || 'Sign-in failed';
-          btn.disabled = false; btn.textContent = 'Sign in & Continue';
-        }
-      };
+      overlay.querySelectorAll('[data-demo-profile]').forEach(button => {
+        button.addEventListener('click', () => finish(button.dataset.demoProfile));
+      });
+      overlay.querySelector('#vcDemoProfileCancel').onclick = () => finish(null);
     });
   }
 
+  function publicDemoUser(user, requestedRole) {
+    const workspaceRole = user.workspace_role || requestedRole;
+    return Object.assign({}, user, { role: workspaceRole, access: 'read_only', is_public_demo: true });
+  }
+
+  async function startPublicDemo(role, profile) {
+    const data = await api('/api/auth/demo', {
+      method: 'POST',
+      body: { portal: role, profile }
+    });
+    if (!data || !data.token || !data.user) throw new Error('The public demo session could not be created.');
+    try { localStorage.setItem('vt', data.token); } catch (_) {}
+    const user = publicDemoUser(data.user, role);
+    stateApi.user = user;
+    return user;
+  }
+
   async function ensureUser(role) {
+    // The public website always enters through a restricted, read-only demo
+    // identity. Never reuse a previously stored staff/resident token in a
+    // public judge session.
     const bearer = token();
     if (bearer) {
       try {
         const who = await api('/api/auth/me');
-        if ((allowedRole[role] || []).includes(who.role)) { stateApi.user = who; return who; }
-      } catch (_) { try { localStorage.removeItem('vt'); } catch (__) {} }
+        const currentWorkspace = who.workspace_role || (who.role === 'guest' ? 'commander' : who.role);
+        if (who.access === 'read_only' && currentWorkspace === role) {
+          stateApi.user = publicDemoUser(who, role);
+          return stateApi.user;
+        }
+      } catch (_) {
+        // Expired or invalid sessions are discarded below.
+      }
+      try { localStorage.removeItem('vt'); } catch (_) {}
+      stateApi.user = null;
     }
-    return loginModal(role);
+
+    try {
+      const profile = role === 'commander' ? 'commander' : await chooseDemoProfile(role);
+      if (!profile) return null;
+      return await startPublicDemo(role, profile);
+    } catch (error) {
+      showToast('Public demo is temporarily unavailable: ' + (error.message || 'Please try again.'), 'danger');
+      return null;
+    }
   }
 
   function nearestStation(site, stations, maxKm = pilotRadiusKm()) {
@@ -4306,6 +4346,7 @@ out geom qt;`;
     const generation = ++stateApi.dataGeneration;
     const errors = Object.create(null);
     const role = stateApi.user.role;
+    const readOnlyDemo = stateApi.user.access === 'read_only';
     // Background polling stays quiet; progress count is kept in sync with the jobs below.
     const background = !options.force && !!stateApi.lastLoadedAt;
     const grp = (!background && window.VCProgress) ? VCProgress.group(options.force ? 'Refreshing live data' : 'Loading live data', 11) : null;
@@ -4317,10 +4358,10 @@ out geom qt;`;
         reports: optionalFetch('reports','/api/reports',errors,background),
         wind: staff ? optionalFetch('wind','/api/regional/wind' + (options.force ? '?refresh=true' : ''),errors,background) : Promise.resolve(null),
         tasks: staff ? optionalFetch('tasks','/api/tasks' + (role === 'inspector' ? '?assignee=' + encodeURIComponent(stateApi.user.username) : ''),errors,background) : Promise.resolve([]),
-        events: ['admin','officer','inspector'].includes(role) ? optionalFetch('events','/api/aeris/events',errors,background) : Promise.resolve([]),
+        events: !readOnlyDemo && ['admin','officer','inspector'].includes(role) ? optionalFetch('events','/api/aeris/events',errors,background) : Promise.resolve([]),
         aai: staff ? optionalFetch('aai','/api/aai/status',errors,background) : Promise.resolve(null),
-        priorityQueue: staff ? optionalFetch('priority_queue','/api/reports/priority-queue',errors,background) : Promise.resolve(null),
-        supabaseStatus: ['admin','officer'].includes(role) ? optionalFetch('supabase','/api/supabase/status',errors,background) : Promise.resolve(null),
+        priorityQueue: staff && !readOnlyDemo ? optionalFetch('priority_queue','/api/reports/priority-queue',errors,background) : Promise.resolve(null),
+        supabaseStatus: !readOnlyDemo && ['admin','officer'].includes(role) ? optionalFetch('supabase','/api/supabase/status',errors,background) : Promise.resolve(null),
         openaq: staff ? optionalFetch('openaq','/api/regional/openaq-network',errors,background) : Promise.resolve(null),
         dwarka: ['admin','officer'].includes(role) ? optionalFetch('dwarka','/api/dwarka-model/status',errors,background) : Promise.resolve(null),
         aerisConfig: optionalFetch('aeris_config','/api/aeris/config',errors,background)
@@ -5093,10 +5134,18 @@ out geom qt;`;
   renderInspector = function (ws) {
     originalRenderInspector(ws);
     ws.querySelectorAll('aside div').forEach(el=>{ if(el.textContent && /Demo Inspector|INS-SHD-04/.test(el.textContent)) el.textContent = `${stateApi.user?.full_name || stateApi.user?.username || 'Field Inspector'} · ${stateApi.user?.username || ''}`; });
-    const body=ws;
-    body.querySelectorAll('button').forEach(btn=>{
-      if(btn.textContent.includes('Add Photo & Complete') && stateApi.user?.role!=='inspector') btn.disabled=true;
+    const readOnly = stateApi.user?.access === 'read_only';
+    ws.querySelectorAll('button').forEach(btn=>{
+      if(btn.textContent.includes('Add Photo & Complete') && (readOnly || stateApi.user?.role!=='inspector')) {
+        btn.disabled=true;
+        if (readOnly) btn.title='Read-only public judge demo';
+      }
+      if (readOnly && /Mark On-Site|Submit & complete task|Accept task|Start task|Verify task/i.test(btn.textContent)) {
+        btn.disabled=true;
+        btn.title='Read-only public judge demo';
+      }
     });
+    if (readOnly) ws.querySelectorAll('input[type="checkbox"]').forEach(input=>{ input.disabled=true; });
   };
 
   // ---- AQI prediction strip shown at the top of EVERY role's window (commander, inspector, citizen) ----
@@ -5144,6 +5193,26 @@ out geom qt;`;
   const originalRenderWorkspace = original.renderWorkspace;
   renderWorkspace = function () {
     const result = originalRenderWorkspace();
+    const workspace = $('mainWorkspace');
+    if (workspace && stateApi.user?.access === 'read_only') {
+      const banner = document.createElement('div');
+      banner.dataset.publicDemoBanner = '1';
+      banner.className = 'rounded-xl border px-4 py-3 mb-4 text-xs font-bold';
+      banner.style.cssText = 'background:#ecfdf5;border-color:#86efac;color:#065f46';
+      banner.textContent = `PUBLIC JUDGE DEMO · READ ONLY · ${stateApi.user.full_name || 'AERIS Public View'}`;
+      workspace.prepend(banner);
+
+      if (stateApi.user.role === 'citizen') {
+        const reportForm = workspace.querySelector('form[onsubmit*="submitCitizenTicket"]');
+        if (reportForm) {
+          const notice = document.createElement('div');
+          notice.className = 'rounded-2xl border p-4 text-xs leading-relaxed';
+          notice.style.cssText = 'background:var(--bg-muted);border-color:var(--border-subtle);color:var(--text-muted)';
+          notice.textContent = 'Public read-only view: live neighbourhood air data and anonymised ticket summaries are available. Submitting a real complaint requires a verified resident account.';
+          reportForm.replaceWith(notice);
+        }
+      }
+    }
     paintAqiForecast(); loadAqiForecast(false);
     if (state.role === 'commander' && state.commanderTab === 'why') {
       const point = WARDS[state.selectedWardId];
@@ -5276,7 +5345,8 @@ out geom qt;`;
   }
 
   function startComplaintRealtime() {
-    if (!token() || !stateApi.user || !['admin','officer','inspector'].includes(stateApi.user.role)) return;
+    if (!token() || !stateApi.user || stateApi.user.access === 'read_only' ||
+        !['admin','officer','inspector'].includes(stateApi.user.role)) return;
     if (!stateApi.complaintStreamActive && typeof fetch !== 'undefined' && typeof AbortController !== 'undefined') {
       const controller = new AbortController();
       stateApi.complaintStreamController = controller;
@@ -5377,7 +5447,7 @@ out geom qt;`;
     }
     if(event.data.vc!=='reauth'||!activeRole)return;
     try{localStorage.removeItem('vt');}catch(_){}
-    const user=await loginModal(activeRole);
+    const user=await ensureUser(activeRole);
     if(user){stateApi.user=user;await refreshAll({render:false});startComplaintRealtime();refreshComplaintOperations(false).catch(error=>console.warn('Complaint refresh unavailable:',error.message));Object.values(frameEls).forEach(f=>{if(f.src.includes('/demo'))f.src='/demo?embed=1';});}
   });
 
