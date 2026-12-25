@@ -39,9 +39,8 @@ from sklearn.pipeline import Pipeline
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 ROOT = BACKEND_DIR.parent
-DATA_DIR = Path(os.getenv("VAYU_SERVERLESS_DATA_DIR") or (BACKEND_DIR / "data"))
-_PERSIST_DIR = os.getenv("VAYU_SERVERLESS_DATA_DIR")  # set by docker-entrypoint.sh to the persistent disk
-MODEL_DIR = (Path(_PERSIST_DIR) / "aai_models") if _PERSIST_DIR else (BACKEND_DIR / "ml" / "models" / "aai")
+DATA_DIR = BACKEND_DIR / "data"
+MODEL_DIR = BACKEND_DIR / "ml" / "models" / "aai"
 CANDIDATE_DIR = MODEL_DIR / "candidates"
 DB_PATH = DATA_DIR / "aai_regional.sqlite3"
 SNAPSHOT_PATH = DATA_DIR / "openaq_ncr_audit_snapshot.json"
@@ -81,7 +80,6 @@ def effective_min_validation_stations(available: int) -> int:
 
 PROMOTION_GAIN = float(os.getenv("AAI_PROMOTION_GAIN", "0.02"))  # require 2% better MAE
 AUTO_ENABLED = os.getenv("AAI_AUTO_LEARNING", "true").lower() in {"1", "true", "yes", "on"}
-AUTO_BOOTSTRAP = os.getenv("AAI_AUTO_BOOTSTRAP", "true").strip().lower() in {"1", "true", "yes", "on"}
 AUTO_INTERVAL_SECONDS = int(os.getenv("AAI_AUTO_INTERVAL_SECONDS", "21600"))  # 6h
 HORIZONS = (24, 48, 72)
 
@@ -1427,81 +1425,64 @@ def _auto_learning_loop() -> None:
             continue
 
 
-def _wait_for_job(get_status, deadline_seconds: float, poll: float = 5.0) -> dict:
-    deadline = time.time() + max(0.0, deadline_seconds)
-    job = get_status()
-    while job.get("status") in {"queued", "running"} and time.time() < deadline:
-        time.sleep(max(0.0, poll))
-        job = get_status()
-    return job
-
-
-def _bootstrap_once(wait_for_latest_refresh: bool = True, poll: float = 5.0) -> dict:
-    """First-run history collection + training when there is no usable Dwarka model yet.
-
-    This runs in a daemon thread after the API has started; it never blocks the login
-    page. All existing validation and promotion gates remain in force.
-    """
-    if not os.getenv("OPENAQ_API_KEY", "").strip():
-        return {"status": "skipped", "reason": "OPENAQ_API_KEY missing"}
-    data = _data_summary()
-    readiness = _training_readiness()
-    has_models = any(_load_active_model(h)[0] is not None for h in HORIZONS)
-    if readiness.get("ready") and has_models:
-        return {"status": "skipped", "reason": "history and models already available"}
-    if wait_for_latest_refresh:
-        try:
-            from . import openaq_live as live_service
-            _wait_for_job(lambda: dict(live_service._JOB), 180, poll)
-        except Exception:
-            pass
-    if not readiness.get("ready"):
-        job = start_collection(days=DEFAULT_HISTORY_DAYS)
-        job = _wait_for_job(collection_status, 90 * 60, poll)
-        if job.get("status") not in {"complete", "partial"}:
-            return {"status": "collection_failed", "message": job.get("message")}
-    train = start_training()
-    train = _wait_for_job(training_status, 60 * 60, poll)
-    return {"status": "bootstrapped", "training": train.get("status"),
-            "message": train.get("message"), "rows_before": data.get("rows")}
-
-
-def _bootstrap_loop() -> None:
-    time.sleep(20)  # let the API and the OpenAQ latest-reading refresh initialise first
-    for _ in range(3):
-        try:
-            result = _bootstrap_once()
-            if result.get("status") in {"skipped", "bootstrapped"}:
-                return
-        except Exception:
-            # A failed provider call must not bring down the API; retry on the next pass.
-            pass
-        time.sleep(15 * 60)
-
-
-_BOOT_THREAD: threading.Thread | None = None
-
-
 def start_auto_learning_scheduler() -> dict:
-    global _AUTO_THREAD, _BOOT_THREAD
+    global _AUTO_THREAD
     if not AUTO_ENABLED:
         return {"status": "disabled", "message": "AAI_AUTO_LEARNING is disabled."}
     if not os.getenv("OPENAQ_API_KEY", "").strip():
         return {"status": "not_configured", "message": "Add OPENAQ_API_KEY to .env to enable scheduled AAI updates."}
     with _AUTO_LOCK:
-        if not (_AUTO_THREAD and _AUTO_THREAD.is_alive()):
-            _AUTO_THREAD = threading.Thread(target=_auto_learning_loop, name="aai-auto-learning", daemon=True)
-            _AUTO_THREAD.start()
-        if AUTO_BOOTSTRAP and not (_BOOT_THREAD and _BOOT_THREAD.is_alive()):
-            _BOOT_THREAD = threading.Thread(target=_bootstrap_loop, name="aai-bootstrap", daemon=True)
-            _BOOT_THREAD.start()
-    message = "Adaptive scheduler started (first-run history collection + gated training runs automatically when no usable Dwarka model exists). It then performs a 7-day incremental backfill every 6 hours and attempts gated retraining daily."
-    return {"status": "running", "message": message}
+        if _AUTO_THREAD and _AUTO_THREAD.is_alive():
+            return {"status": "running", "message": "Adaptive learning scheduler is already running."}
+        _AUTO_THREAD = threading.Thread(target=_auto_learning_loop, name="aai-auto-learning", daemon=True)
+        _AUTO_THREAD.start()
+    return {"status": "running", "message": "Adaptive scheduler started. It performs a 7-day incremental backfill every 6 hours and attempts gated retraining daily after the initial manual collection/training."}
 
 
 def benchmark_status() -> dict:
-    s = status()
-    return s.get("old_dwarka_v2_1_cross_check", {"role": "benchmark_only_not_used_for_regional_forecasts", "metrics_2025": []})
+    """Return an explicit status payload for the historical Dwarka benchmark card."""
+    role = "benchmark_only_not_used_for_regional_forecasts"
+    metrics_path = BACKEND_DIR / "ml" / "models" / "dwarka_v2_1" / "model_metrics_v2_1.csv"
+    if not metrics_path.is_file():
+        return {
+            "status": "missing_artifacts",
+            "message": f"Historical Dwarka benchmark metrics file is missing: {metrics_path.name}. Restore the V2.1 benchmark report to display its held-out 2025 comparison.",
+            "role": role,
+            "metrics_2025": [],
+            "metrics_rows": 0,
+            "source": metrics_path.name,
+        }
+    try:
+        metrics = pd.read_csv(metrics_path).replace({np.nan: None}).to_dict("records")
+    except Exception as exc:
+        return {
+            "status": "error",
+            "message": f"Historical Dwarka benchmark metrics could not be read: {type(exc).__name__}: {str(exc)[:180]}",
+            "role": role,
+            "metrics_2025": [],
+            "metrics_rows": 0,
+            "source": metrics_path.name,
+        }
+    if not metrics:
+        return {
+            "status": "empty",
+            "message": "The historical Dwarka benchmark report exists but contains no metric rows. Rebuild the V2.1 evaluation report before using this comparison.",
+            "role": role,
+            "metrics_2025": [],
+            "metrics_rows": 0,
+            "source": metrics_path.name,
+        }
+    return {
+        "status": "available",
+        "message": f"Loaded {len(metrics)} historical NSIT Dwarka benchmark rows from the held-out 2025 evaluation.",
+        "role": role,
+        "metrics_2025": metrics,
+        "metrics_rows": len(metrics),
+        "source": metrics_path.name,
+        "training_station": "NSIT Dwarka CPCB (site_115)",
+        "evaluation_period": "2025",
+        "note": "Historical single-station comparison only. This benchmark is not used as a live AAI forecast or current AQI reading.",
+    }
 
 
 initialize()

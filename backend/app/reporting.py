@@ -1,11 +1,10 @@
 """Citizen reporting: Reported -> Verified -> Assigned -> Resolved."""
 from __future__ import annotations
 
-import os
 import secrets
 from datetime import datetime, timezone
 
-from . import forecast as F, notify, ops, pilot_scope as PILOT, sim, world as W
+from . import forecast as F, notify, ops, sim, world as W, pilot_scope as PILOT
 from .core import ApiError, audit, ex, now_iso, q, q1
 
 KINDS = ("garbage_burning", "construction_dust", "road_dust", "other")
@@ -19,7 +18,52 @@ PRIORITY_ORDER = ["low", "medium", "high"]
 REPEAT_WINDOW_H = 24        # look-back window (clock hours) for counting other active reports in the same ward
 REPEAT_COUNT_THRESHOLD = 2  # this many other active reports of the same kind in the window escalates priority
 AGING_ESCALATE_H = 12       # a report still waiting this long before a task is created escalates priority
-AUTO_ASSIGN_RESIDENT_REPORTS = os.getenv("AERIS_AUTO_ASSIGN_RESIDENT_REPORTS", "true").strip().lower() in {"1", "true", "yes", "on"}
+
+# Accounts provisioned by the local quick-start build are training/demo identities,
+# not verified public residents. Their submissions stay visible in their own history
+# but must never enter the live field-operations queue.
+def restore_dwarka_resident_reports() -> int:
+    """Restore genuine in-pilot resident complaints hidden by the v2 demo filter.
+
+    The default citizen_amit quick-start identity is also the app's default resident
+    login. Valid Dwarka GPS complaints from this citizen must remain operational.
+    Only existing rows incorrectly marked demo by v2 are considered, and only when
+    kind, description and GPS all pass validation.
+    """
+    rows = q(
+        "SELECT r.id, r.lat, r.lon, r.kind, r.description "
+        "FROM reports r JOIN users u ON u.id=r.reporter_id "
+        "WHERE u.username=? AND u.role='citizen' AND COALESCE(r.is_demo,0)=1",
+        ("citizen_amit",),
+    )
+    restored = 0
+    for row in rows:
+        description = str(row.get("description") or "").strip()
+        if (row.get("kind") in KINDS and len(description) >= 5
+                and PILOT.within_pilot_scope(row.get("lat"), row.get("lon"))):
+            ex(
+                "UPDATE reports SET is_demo=0, zone_id=? WHERE id=? AND COALESCE(is_demo,0)=1",
+                (PILOT.PILOT_REFERENCE_ID, row["id"]),
+            )
+            restored += 1
+    return restored
+
+
+def backfill_dwarka_pilot_zone_ids() -> int:
+    """Repair legacy live reports with valid Dwarka GPS but an empty/retired zone ID.
+
+    Only non-demo rows whose saved GPS falls inside the configured pilot are updated.
+    Out-of-scope reports remain untouched and cannot be dispatched automatically.
+    """
+    rows = q("SELECT id, lat, lon FROM reports WHERE COALESCE(is_demo,0)=0 AND (zone_id IS NULL OR zone_id<>?)",
+             (PILOT.PILOT_REFERENCE_ID,))
+    updated = 0
+    for row in rows:
+        if PILOT.within_pilot_scope(row.get("lat"), row.get("lon")):
+            ex("UPDATE reports SET zone_id=? WHERE id=? AND COALESCE(is_demo,0)=0",
+               (PILOT.PILOT_REFERENCE_ID, row["id"]))
+            updated += 1
+    return updated
 
 
 def _escalate(level: str) -> str:
@@ -205,77 +249,8 @@ def priority_queue(limit: int = 100) -> dict:
     }
 
 def zone_for(lat, lon):
-    """Map resident coordinates to the real Dwarka pilot, never the NCR demo grid."""
-    return PILOT.PILOT_ZONE_ID if PILOT.within_pilot_scope(lat, lon) else None
-
-
-def _is_action_zone(zone_id: str | None) -> bool:
-    """Recognize the live Dwarka pilot plus legacy simulation zones."""
-    return bool(zone_id) and (zone_id == PILOT.PILOT_ZONE_ID or zone_id in sim.ZONE_META)
-
-
-def _auto_assign_report(report: dict, allow_auto_dispatch: bool = False) -> dict:
-    """Create and dispatch a field-verification task without claiming the report is verified.
-
-    Assignment is deliberately separate from verification: the report remains in the
-    `reported` state until an officer/inspector reviews the site evidence.
-    """
-    if not AUTO_ASSIGN_RESIDENT_REPORTS:
-        return {"status": "disabled", "task_id": None, "assignee": None}
-    if not allow_auto_dispatch:
-        return {"status": "resident_auth_required", "task_id": None, "assignee": None}
-    if report.get("is_demo"):
-        return {"status": "demo_not_dispatched", "task_id": None, "assignee": None}
-    zone_id = report.get("zone_id")
-    if not _is_action_zone(zone_id):
-        return {"status": "outside_action_coverage", "task_id": None, "assignee": None}
-
-    # A simple least-loaded policy avoids sending every new report to the same person.
-    # Only active, unfinished field tasks count toward the inspector's current load.
-    inspectors = q(
-        "SELECT u.username, COUNT(t.id) AS active_load "
-        "FROM users u LEFT JOIN tasks t ON t.assignee=u.username "
-        "AND t.status IN ('assigned','accepted','in_progress','submitted') "
-        "WHERE u.role='inspector' AND u.active=1 "
-        "GROUP BY u.username ORDER BY active_load ASC, u.username ASC"
-    )
-    if not inspectors:
-        return {"status": "no_active_inspector", "task_id": None, "assignee": None}
-    assignee = inspectors[0]["username"]
-
-    category_map = {
-        "garbage_burning": "burn_verification",
-        "construction_dust": "construction_inspection",
-        "road_dust": "road_sweeping",
-        "other": "support_outreach",
-    }
-    title_map = {
-        "garbage_burning": "Verify resident-reported open-burning / waste-smoke location",
-        "construction_dust": "Inspect resident-reported construction-dust location",
-        "road_dust": "Inspect resident-reported road-dust location",
-        "other": "Verify resident-reported air-quality concern",
-    }
-    category = category_map.get(report.get("kind"), "support_outreach")
-    from .ops import WINDOW_H
-    clock = W.get_clock()
-    priority, priority_reasons = _compute_priority(report)
-    task_id = ex(
-        "INSERT INTO tasks(plan_id,zone_id,category,title,description,offset_h,due_clock,priority,priority_reason,"
-        "assignee_role,assignee,status,created_clock,created_real) VALUES(NULL,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (zone_id, category, title_map.get(report.get("kind"), "Verify resident report"),
-         f"Resident report {report['code']}: {report.get('description') or ''}"[:1000], 0,
-         clock + WINDOW_H.get(category, 4), priority, "; ".join(priority_reasons),
-         "inspector", assignee, "assigned", clock, now_iso()),
-    )
-    ex("UPDATE reports SET linked_task_id=? WHERE id=?", (task_id, report["id"]))
-    note = (f"Automatically assigned to {assignee} as field-verification task TASK-{task_id}. "
-            "Report remains unverified pending human site inspection.")
-    ex("INSERT INTO report_events(report_id,ts_real,clock_h,actor,status,note) VALUES(?,?,?,?,?,?)",
-       (report["id"], now_iso(), clock, "system_auto_dispatch", "reported", note))
-    audit("system_auto_dispatch", "system", "report.auto_assigned", "report", report["code"],
-          {"task_id": task_id, "assignee": assignee, "priority": priority,
-           "priority_reasons": priority_reasons}, clock)
-    return {"status": "assigned", "task_id": task_id, "assignee": assignee, "priority": priority}
+    """Map operational reports to the single configured Dwarka pilot, never the legacy demo hex grid."""
+    return PILOT.PILOT_REFERENCE_ID if PILOT.within_pilot_scope(lat, lon) else None
 
 
 def submit(user: dict | None, kind, description, lat, lon, photo_data_url, contact, is_demo: bool | None = None):
@@ -287,77 +262,51 @@ def submit(user: dict | None, kind, description, lat, lon, photo_data_url, conta
         raise ApiError(422, "Please add a short description (min 5 characters)")
     if len(description) > 1000:
         raise ApiError(422, "Description too long (max 1000)")
-    photo = None
-    if photo_data_url:
-        photo, _ = ops._save_image(photo_data_url)
+    if not isinstance(photo_data_url, str) or not photo_data_url.strip():
+        raise ApiError(422, "A site photo is required to submit a resident report")
+    photo, _ = ops._save_image(photo_data_url)
     code = "VC-" + secrets.token_hex(3).upper()
-    zone_id = zone_for(lat, lon)
-    demo_flag = int(W.get_mode() == "demo") if is_demo is None else int(bool(is_demo))
+    # Demo mode is explicit/mode-based, never inferred from the resident username.
+    # The default citizen account must submit real operational complaints.
+    demo_flag = int(bool(is_demo)) if is_demo is not None else int(W.get_mode() == "demo")
     rid = ex("INSERT INTO reports(code,kind,description,lat,lon,zone_id,photo,status,reporter_id,reporter_contact,created_clock,"
              "created_real,is_demo) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-             (code, kind, description.strip(), lat, lon, zone_id, photo, "reported", user["id"] if user else None,
+             (code, kind, description.strip(), lat, lon, zone_for(lat, lon), photo, "reported", user["id"] if user else None,
               contact, W.get_clock(), now_iso(), demo_flag))
     ex("INSERT INTO report_events(report_id,ts_real,clock_h,actor,status,note) VALUES(?,?,?,?,?,?)",
        (rid, now_iso(), W.get_clock(), user["username"] if user else "anonymous", "reported", "Submitted by resident"))
     audit(user["username"] if user else "anonymous", user["role"] if user else "citizen", "report.submit", "report", code,
           dict(kind=kind), W.get_clock())
-    report = q1("SELECT * FROM reports WHERE id=?", (rid,)) or {"id": rid, "code": code, "kind": kind,
-                                                                 "zone_id": zone_id, "is_demo": demo_flag}
-    dispatch = _auto_assign_report(report, allow_auto_dispatch=bool(user and user.get("role") == "citizen"))
     r = get(code)
-    r["auto_dispatch"] = dispatch
     notify.report_status_notice(r, "reported")
-    # This event contains no resident contact details or complaint text. Staff dashboards
-    # use it as a signal to fetch the authenticated report/task payloads from the API.
-    notify.publish({
-        "type": "resident_report_submitted", "report_code": code, "report_id": rid,
-        "zone_id": zone_id, "task_id": dispatch.get("task_id"),
-        "assigned_to": dispatch.get("assignee"), "dispatch_status": dispatch.get("status"),
-        "created_at": r.get("created_real"),
-    })
     return r
 
 
 def get(code: str) -> dict:
-    r = q1(
-        "SELECT reports.*, tasks.assignee AS assigned_to, tasks.status AS linked_task_status "
-        "FROM reports LEFT JOIN tasks ON tasks.id=reports.linked_task_id WHERE reports.code=?", (code,)
-    )
+    r = q1("SELECT * FROM reports WHERE code=?", (code,))
     if not r:
         raise ApiError(404, "Report not found")
     r["events"] = q("SELECT ts_real,clock_h,actor,status,note FROM report_events WHERE report_id=? ORDER BY id", (r["id"],))
     r["photo_url"] = f"/api/media/{r['photo']}" if r["photo"] else None
-    r["auto_assigned"] = bool(r.get("linked_task_id") and r.get("assigned_to"))
     return r
 
 
 def public_view(code: str) -> dict:
-    """Return a public-safe report summary without resident or staff free-text."""
     r = get(code)
-    return dict(
-        code=r["code"],
-        kind=r["kind"],
-        status=r["status"],
-        created_clock=r["created_clock"],
-        zone_id=r["zone_id"],
-        events=[
-            dict(ts_real=e["ts_real"], status=e["status"], note="Status updated.")
-            for e in r["events"]
-        ],
-        resolution_note=None,
-    )
+    return dict(code=r["code"], kind=r["kind"], status=r["status"], created_clock=r["created_clock"], zone_id=r["zone_id"],
+                events=[dict(ts_real=e["ts_real"], status=e["status"], note=e["note"]) for e in r["events"]],
+                resolution_note=r["resolution_note"])
 
 
 def list_reports(user: dict, mine_only=False):
-    base = ("SELECT reports.*, tasks.assignee AS assigned_to, tasks.status AS linked_task_status "
-            "FROM reports LEFT JOIN tasks ON tasks.id=reports.linked_task_id ")
+    # Demo/quick-start reports remain in the database for audit but are not part of
+    # resident history, officer queues, map pins or field operations.
     if user["role"] == "citizen" or mine_only:
-        rows = q(base + "WHERE reports.reporter_id=? ORDER BY reports.id DESC", (user["id"],))
+        rows = q("SELECT * FROM reports WHERE reporter_id=? AND COALESCE(is_demo,0)=0 ORDER BY id DESC", (user["id"],))
     else:
-        rows = q(base + "ORDER BY reports.id DESC")
+        rows = q("SELECT * FROM reports WHERE COALESCE(is_demo,0)=0 ORDER BY id DESC")
     for r in rows:
         r["photo_url"] = f"/api/media/{r['photo']}" if r["photo"] else None
-        r["auto_assigned"] = bool(r.get("linked_task_id") and r.get("assigned_to"))
     return rows
 
 
@@ -398,8 +347,9 @@ def assign(code: str, actor: dict, task_id: int | None = None, note: str = ""):
     priority = None
     priority_reasons: list[str] = []
     if not created_task_id:
-        if not _is_action_zone(report.get("zone_id")):
-            raise ApiError(422, "The report is outside the configured Dwarka pilot action area. Keep it verified and route it for manual geographic review before creating a field task.", "outside_action_coverage")
+        if (report.get("zone_id") != PILOT.PILOT_REFERENCE_ID
+                or not PILOT.within_pilot_scope(report.get("lat"), report.get("lon"))):
+            raise ApiError(422, f"The report is outside the configured {PILOT.PILOT_RADIUS_KM:g} km Dwarka pilot action area. Keep it verified and route it for manual geographic review before creating a field task.", "outside_action_coverage")
         category_map = {
             "garbage_burning": "burn_verification",
             "construction_dust": "construction_inspection",
