@@ -1738,7 +1738,7 @@ out geom qt;`;
       const valid = p => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
       s.status='running'; s.step=0; s.stale=false; s.error=''; s.result=null; this.renderAll();
       try {
-        if (offline) throw new Error('Offline/demo route scoring is disabled in the connected AERIS workspace. Use live routing and map feeds.');
+        if (offline) throw new Error('Offline route scoring is disabled in the connected AERIS workspace. Use live routing and map feeds.');
         if (!valid(o) || !valid(d)) throw new Error('Choose a real start and destination using GPS, place search or map taps before finding a route.');
         const sources = { routing:'unavailable', osm:'unavailable', air:'unavailable', weather:'unavailable' };
         let routes = await osrmRoute(ep, s.mode, [o,d], true);
@@ -2350,13 +2350,11 @@ out geom qt;`;
       const el = document.getElementById('modeBadge');
       if (el) el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${mode[1]}"></span> ${mode[0]}`;
       const note = document.getElementById('portalSyncNote');
-      if (note) note.textContent = !WANTS_CLOUD ? 'Local demo mode: data stays in this browser until Supabase is connected.'
+      if (note) note.textContent = !WANTS_CLOUD ? 'Local-only mode: data stays in this browser until Supabase is connected.'
         : dataError ? 'Cannot reach the shared database right now.' : 'All devices share one live database.';
     }
 
     function askPasscode() {
-      // Public judge sessions are read-only and must never be prompted for staff passcodes.
-      if (stateApi.user?.access === 'read_only') return Promise.resolve(null);
       return new Promise(resolve => {
         const box = document.createElement('div');
         box.className = 'fixed inset-0 z-[2000] flex items-center justify-center bg-stone-900/50 p-4';
@@ -2377,10 +2375,6 @@ out geom qt;`;
     let staffPass = '';
     try { staffPass = sessionStorage.getItem('aeris_pass') || ''; } catch (_) { }
     async function staffRpc(name, args) {
-      // Prevent any public judge session from reaching staff-only Supabase RPCs.
-      if (stateApi.user?.access === 'read_only') {
-        throw new Error('This public AERIS demo is read-only. Staff operations are disabled.');
-      }
       if (!staffPass) {
         const entered = await askPasscode();
         if (!entered) throw new Error('Cancelled');
@@ -2663,7 +2657,7 @@ out geom qt;`;
       const cut = us ? [100, 150, 200, 300] : [100, 200, 300, 400];   // end of level 0,1,2,3
       return v <= cut[0] ? 0 : v <= cut[1] ? 1 : v <= cut[2] ? 2 : v <= cut[3] ? 3 : 4;
     }
-    function aqiRingHtml(point, meta, label) {
+    function aqiRingHtml(point, meta, label, forceAnimate = false) {
       const sev = aqiSeverity(point);
       const circ = 276.46;
       const has = sev >= 0;
@@ -2672,7 +2666,7 @@ out geom qt;`;
       const off = has ? circ * (1 - Math.min(v / scaleMax, 1)) : circ;
       const color = sev >= 4 ? '#DC2626' : sev === 3 ? '#EF4444' : meta.color;   // very poor / severe always show as red
       const key = String(point && point.id);
-      const first = has && AQI_SEEN[key] !== v;
+      const first = has && (forceAnimate || AQI_SEEN[key] !== v);
       const ripples = sev >= 3 ? '<span class="aqi-ripple"></span><span class="aqi-ripple r2"></span>' : '';
       const dot = sev >= 3 ? '<span class="aqi-alert-dot" title="Air quality alert" aria-hidden="true">!</span>' : '';
       return `<div class="aqi-ring ${has ? 'aqi-sev-' + sev : 'aqi-na'}" style="--aqi-c:${color};--aqi-off:${off.toFixed(2)}" data-aqi-key="${escapeHtml(key)}" data-aqi-val="${has ? v : ''}" data-aqi-anim="${first ? 1 : 0}" role="img" aria-label="AQI ${has ? Math.round(v) + ', ' + escapeHtml(meta.label) : 'unavailable'}">
@@ -3251,10 +3245,9 @@ out geom qt;`;
                     <div class="min-w-0"><p class="text-xs font-extrabold text-amber-800">${esc(c.category)} • ${esc(c.wardName)}</p>
                     <p class="text-xs break-words" style="color:var(--text-main)">${esc(c.note)}</p></div>
                   </div>
-                  ${c.taskId ? `<div class="rounded-lg p-2 text-[11px]" style="background:var(--bg-muted);color:var(--text-main)"><strong>Field task TASK-${c.taskId} assigned${c.assignedTo ? ` to ${esc(c.assignedTo)}` : ''}</strong><div style="color:var(--text-muted)">Site verification pending · complaint remains unverified</div></div>`
-                    : c.status === 'Received' ? `<button type="button" onclick="convertComplaintToSop(${c.key})" class="w-full py-2 rounded-xl btn-primary text-xs font-bold">Assign to Field Inspector</button>`
+                  ${c.status === 'Received' ? `<button type="button" onclick="convertComplaintToSop(${c.key})" class="w-full py-2 rounded-xl btn-primary text-xs font-bold">Assign to Field Inspector</button>`
                     : c.status === 'Resolved' ? `<div class="text-[11px] font-bold text-emerald-700">✓ Resolved in ${fmtDuration(c.createdAt, c.resolvedAt)}</div>`
-                    : `<div class="text-[11px] font-bold text-amber-800">Assigned as TASK-${c.taskId || 'pending'}</div>`}
+                    : `<div class="text-[11px] font-bold text-amber-800">Assigned as TASK-${c.taskId}</div>`}
                 </div>
               `).join('') || '<p class="text-xs" style="color:var(--text-muted)">No citizen reports yet.</p>'}
             </div>
@@ -3382,7 +3375,7 @@ out geom qt;`;
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button type="button" onclick="broadcastToResidents()" class="w-full py-3 px-4 rounded-xl btn-accent text-xs font-extrabold shadow-md flex items-center justify-center gap-2">
-                <i data-lucide="clipboard-list" class="w-4 h-4"></i> Log Alert Draft (not sent)
+                <i data-lucide="clipboard-list" class="w-4 h-4"></i> Send Alert to Residents
               </button>
               <button type="button" onclick="exportShiftPdf()" class="w-full py-3 px-4 rounded-xl btn-primary text-xs font-extrabold shadow-md flex items-center justify-center gap-2">
                 <i data-lucide="file-down" class="w-4 h-4"></i> Download Shift Summary (PDF)
@@ -3394,7 +3387,7 @@ out geom qt;`;
             <div class="w-full max-w-sm rounded-[2rem] bg-stone-900 p-3 shadow-2xl border-4 border-stone-800">
               <div class="rounded-[1.5rem] p-4 space-y-3" style="background:var(--bg-canvas)">
                 <div class="flex items-center justify-between text-[10px] font-mono-tech pb-2 border-b" style="color:var(--text-muted); border-color:var(--border-subtle)">
-                  <span>ADVISORY PREVIEW</span><span>NOT SENT</span>
+                  <span>ADVISORY PREVIEW</span><span>READY TO SEND</span>
                 </div>
                 <div class="rounded-2xl rounded-tl-sm border p-3.5 shadow-sm space-y-2 text-xs leading-relaxed" style="background:var(--bg-card-solid); border-color:var(--border-subtle); color:var(--text-main)">
                   <p class="font-extrabold text-red-700">⚠️ ${meta.alertLevel} — ${ward.nameHi}</p>
@@ -3482,7 +3475,8 @@ out geom qt;`;
       write(`Generated ${fmtTime(new Date().toISOString())} IST. Live source availability is recorded below.`);
       write(`Reference point: ${ward.name} | PM2.5 ${ward.pm25 == null ? 'not available' : ward.pm25} ug/m3 | PM10 ${ward.pm10 == null ? 'not available' : ward.pm10} ug/m3`, 11);
       write(`PM2.5 source: ${ward.pm25Source || 'not available'} | time ${ward.pm25Time || 'not supplied'}`);
-      write('CPCB AQI: not supplied by the connected feeds; PM2.5 concentration is not a CPCB AQI value.');
+      write(`CPCB National AQI: ${ward.cpcbAqiFresh && ward.cpcbAqi != null ? `${ward.cpcbAqi} at ${ward.cpcbAqiStation || 'NSIT Dwarka CPCB'} · observed ${ward.cpcbAqiTime || 'timestamp unavailable'}` : ward.cpcbAqiMessage || 'No fresh CPCB station AQI was returned. Do not infer AQI from PM2.5 alone.'}`);
+      if (ward.waqiAqi != null) write(`Separate WAQI / US AQI: ${ward.waqiAqi} · ${ward.waqiSource || 'WAQI'} · observed ${ward.waqiTime || 'timestamp unavailable'}`);
       write(`Wind / weather context: ${ward.windLabel || 'not available'} | source class ${ward.windDataClass || 'unavailable'}`);
       write('Field tasks', 12);
       SOPS.forEach(s => write(`[${s.status}] ${s.id} (${s.agency}): ${s.title}`));
@@ -3773,12 +3767,12 @@ out geom qt;`;
 
                   <div class="flex items-center gap-3">
                     <label class="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold cursor-pointer" style="background:var(--bg-card-solid); border-color:var(--border-subtle)">
-                      <i data-lucide="camera" class="w-4 h-4"></i> ${state.draft.photo ? (isHi ? 'फोटो बदलें' : 'Change photo') : (isHi ? 'फोटो जोड़ें (वैकल्पिक)' : 'Add photo (optional)')}
-                      <input type="file" accept="image/*" capture="environment" class="sr-only" onchange="pickReportPhoto(this)" />
+                      <i data-lucide="camera" class="w-4 h-4"></i> ${state.draft.photo ? (isHi ? 'फोटो बदलें' : 'Change photo') : (isHi ? 'फोटो जोड़ें (अनिवार्य)' : 'Add site photo (required)')}
+                      <input id="citizenReportPhotoInput" type="file" accept="image/*" capture="environment" class="sr-only" onchange="pickReportPhoto(this)" />
                     </label>
                     ${state.draft.photo ? `<img src="${state.draft.photo}" alt="Selected photo" class="w-14 h-14 object-cover rounded-lg border" />` : ''}
                   </div>
-                  <p class="text-[11px]" style="color:var(--text-muted)">${isHi ? 'आपकी रिपोर्ट, फोटो और लोकेशन (अनुमति देने पर) इस प्रोटोटाइप के हर उपयोगकर्ता को दिखती है। चेहरे या निजी जानकारी न डालें।' : 'Your note, photo and location (if you allow it) are visible to everyone using this prototype. Avoid faces and personal details.'}</p>
+                  <p class="text-[11px]" style="color:var(--text-muted)">${isHi ? 'रिपोर्ट भेजने के लिए साइट की फोटो अनिवार्य है। स्पष्ट फोटो लें; चेहरे या निजी जानकारी न डालें। आपकी रिपोर्ट और लोकेशन अधिकृत स्टाफ को जांच के लिए दिखाई देगी।' : 'A clear site photo is required to submit. Avoid faces and personal details. Your report and location are visible to authorised staff for review.'}</p>
 
                   <button type="submit" id="reportSubmitBtn" class="w-full py-3.5 rounded-2xl btn-accent text-sm font-extrabold shadow-md transition-colors">
                     ${isHi ? 'रिपोर्ट भेजें' : 'Submit Report'}
@@ -3955,6 +3949,8 @@ out geom qt;`;
     dwarka: null,
     openaq: null,
     aaiBenchmark: null,
+    aaiBenchmarkLoading: false,
+    dwarkaStatusLoading: false,
     selectedComplaintCode: null,
     selectedComplaintAnalysis: null,
     complaintDataset: null,
@@ -3969,10 +3965,6 @@ out geom qt;`;
     inspectors: null,
     refreshBusy: false,
     refreshTimer: null,
-    complaintPollTimer: null,
-    complaintRefreshBusy: false,
-    complaintStreamController: null,
-    complaintStreamActive: false,
     currentCommanderTab: null,
     lastLoadedAt: null,
     dataGeneration: 0,
@@ -3984,14 +3976,13 @@ out geom qt;`;
   const $ = (id) => document.getElementById(id);
   const token = () => { try { return localStorage.getItem('vt') || ''; } catch (_) { return ''; } };
   const authHeaders = (extra = {}) => Object.assign({}, extra, token() ? { Authorization: 'Bearer ' + token() } : {});
+  const allowedRole = {
+    commander: ['admin', 'officer'],
+    inspector: ['inspector'],
+    citizen: ['citizen']
+  };
   const api = async (path, options = {}) => {
     const opts = Object.assign({}, options);
-    const method = String(opts.method || 'GET').toUpperCase();
-    if (stateApi.user?.access === 'read_only' &&
-        !['GET', 'HEAD', 'OPTIONS'].includes(method) &&
-        path !== '/api/auth/demo') {
-      throw new Error('This public AERIS demo is read-only. Operational changes are disabled.');
-    }
     opts.headers = authHeaders(Object.assign({}, opts.headers || {}));
     if (opts.body && typeof opts.body !== 'string' && !(opts.body instanceof FormData)) {
       opts.headers['Content-Type'] = 'application/json';
@@ -4032,99 +4023,66 @@ out geom qt;`;
   const withinPilotScope = (lat, lon) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lon)) &&
     haversineKm(Number(lat), Number(lon), Number(pilotScope().latitude), Number(pilotScope().longitude)) <= pilotRadiusKm();
 
-  // Public judge-demo profile chooser. Demo profiles are presentation identities;
-  // the server token always retains the restricted "guest" RBAC role.
-  async function chooseDemoProfile(role) {
-    const result = await api('/api/auth/demo/profiles?portal=' + encodeURIComponent(role));
-    const profiles = Array.isArray(result.profiles) ? result.profiles : [];
-    if (!profiles.length) throw new Error('No public demo profile is available for this workspace.');
-
+  // AERIS login overlay. Existing role selection remains unchanged; credentials are
+  // validated by VayuCommand instead of an embedded/shared demo password.
+  function loginModal(role, message = '') {
     return new Promise(resolve => {
       const overlay = document.createElement('div');
       overlay.className = 'fixed inset-0 z-[3000] flex items-center justify-center p-4';
-      overlay.style.background = 'rgba(31,26,20,.68)';
-      const title = role === 'inspector' ? 'Choose an Inspector' : 'Choose a Resident view';
+      overlay.style.background = 'rgba(31,26,20,.62)';
       overlay.innerHTML = `
-        <section class="w-full max-w-lg rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl border"
-                 style="background:var(--bg-card-solid);border-color:var(--border-subtle)">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <div class="text-[10px] font-mono-tech font-bold tracking-widest" style="color:var(--accent)">PUBLIC JUDGE DEMO</div>
-              <h2 class="text-xl font-extrabold mt-1" style="color:var(--text-main)">${escapeHtml(title)}</h2>
-              <p class="text-xs mt-1" style="color:var(--text-muted)">No username or password required. Choose a read-only view of real available Dwarka data.</p>
-            </div>
-            <div class="w-11 h-11 rounded-2xl flex items-center justify-center"
-                 style="background:var(--primary-soft);color:var(--primary)"><i data-lucide="${role === 'inspector' ? 'hard-hat' : 'trees'}" class="w-5 h-5"></i></div>
+        <form id="vcLoginForm" class="w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl border" style="background:var(--bg-card-solid);border-color:var(--border-subtle)">
+          <div class="flex items-center justify-between gap-3">
+            <div><div class="text-[10px] font-mono-tech font-bold tracking-widest" style="color:var(--accent)">VAYUCOMMAND SECURE ACCESS</div>
+              <h2 class="text-xl font-extrabold mt-1" style="color:var(--text-main)">Sign in to AERIS</h2>
+              <p class="text-xs mt-1" style="color:var(--text-muted)">Role selected: <strong>${escapeHtml(({commander:'Zone Commander',inspector:'Field Inspector',citizen:'Citizen / Resident'})[role] || role)}</strong></p></div>
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center" style="background:var(--primary-soft);color:var(--primary)"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
           </div>
-          <div class="space-y-2">
-            ${profiles.map(p => `
-              <button type="button" data-demo-profile="${escapeHtml(p.id)}"
-                class="w-full text-left rounded-2xl border p-4 transition hover:shadow-md"
-                style="background:var(--bg-canvas);border-color:var(--border-subtle)">
-                <span class="block text-sm font-extrabold" style="color:var(--text-main)">${escapeHtml(p.label)}</span>
-                <span class="block text-xs mt-1" style="color:var(--text-muted)">${escapeHtml(p.description || 'Read-only public AERIS view.')}</span>
-              </button>`).join('')}
-          </div>
-          <button type="button" id="vcDemoProfileCancel"
-            class="w-full rounded-xl border py-3 text-xs font-extrabold"
-            style="border-color:var(--border-subtle);color:var(--text-muted)">Cancel</button>
-          <p class="text-[10px]" style="color:var(--text-muted)">Live environmental feeds are used where available. Private resident details and all write actions stay protected.</p>
-        </section>`;
+          ${message ? `<div class="rounded-xl border border-red-300 bg-red-50 text-red-900 p-3 text-xs font-bold" id="vcLoginMessage">${escapeHtml(message)}</div>` : '<div id="vcLoginMessage" class="hidden"></div>'}
+          <label class="block space-y-1"><span class="text-xs font-bold" style="color:var(--text-main)">Username</span><input name="username" autocomplete="username" required class="w-full rounded-xl border px-3 py-3 text-sm" style="background:var(--bg-canvas);border-color:var(--border-subtle);color:var(--text-main)" placeholder="Your VayuCommand username" /></label>
+          <label class="block space-y-1"><span class="text-xs font-bold" style="color:var(--text-main)">Password</span><input name="password" type="password" autocomplete="current-password" required class="w-full rounded-xl border px-3 py-3 text-sm" style="background:var(--bg-canvas);border-color:var(--border-subtle);color:var(--text-main)" placeholder="Your password" /></label>
+          <div class="flex gap-2 pt-1"><button type="button" id="vcLoginCancel" class="flex-1 rounded-xl border py-3 text-xs font-extrabold" style="border-color:var(--border-subtle);color:var(--text-muted)">Cancel</button><button type="submit" id="vcLoginSubmit" class="flex-1 rounded-xl btn-primary py-3 text-xs font-extrabold">Sign in &amp; Continue</button></div>
+          <p class="text-[10px] leading-relaxed" style="color:var(--text-muted)">Authentication is handled by the local VayuCommand server. Credentials are not stored by this page; only the session token is kept for the signed-in session.</p>
+        </form>`;
       document.body.appendChild(overlay);
       if (window.lucide) window.lucide.createIcons();
       const finish = value => { overlay.remove(); resolve(value); };
-      overlay.querySelectorAll('[data-demo-profile]').forEach(button => {
-        button.addEventListener('click', () => finish(button.dataset.demoProfile));
-      });
-      overlay.querySelector('#vcDemoProfileCancel').onclick = () => finish(null);
+      $('vcLoginCancel').onclick = () => finish(null);
+      overlay.querySelector('input[name="username"]').focus();
+      $('vcLoginForm').onsubmit = async event => {
+        event.preventDefault();
+        const btn = $('vcLoginSubmit');
+        const form = event.currentTarget;
+        btn.disabled = true; btn.textContent = 'Checking…';
+        try {
+          const data = await api('/api/auth/login', { method:'POST', body: {
+            username: form.username.value.trim(), password: form.password.value
+          }});
+          if (!data.user || !(allowedRole[role] || []).includes(data.user.role)) {
+            throw new Error('This account is not authorised for the selected AERIS role. Sign in with a matching account.');
+          }
+          try { localStorage.setItem('vt', data.token); } catch (_) {}
+          stateApi.user = data.user;
+          finish(data.user);
+        } catch (error) {
+          const box = $('vcLoginMessage');
+          box.className = 'rounded-xl border border-red-300 bg-red-50 text-red-900 p-3 text-xs font-bold';
+          box.textContent = error.message || 'Sign-in failed';
+          btn.disabled = false; btn.textContent = 'Sign in & Continue';
+        }
+      };
     });
-  }
-
-  function publicDemoUser(user, requestedRole) {
-    const workspaceRole = user.workspace_role || requestedRole;
-    return Object.assign({}, user, { role: workspaceRole, access: 'read_only', is_public_demo: true });
-  }
-
-  async function startPublicDemo(role, profile) {
-    const data = await api('/api/auth/demo', {
-      method: 'POST',
-      body: { portal: role, profile }
-    });
-    if (!data || !data.token || !data.user) throw new Error('The public demo session could not be created.');
-    try { localStorage.setItem('vt', data.token); } catch (_) {}
-    const user = publicDemoUser(data.user, role);
-    stateApi.user = user;
-    return user;
   }
 
   async function ensureUser(role) {
-    // The public website always enters through a restricted, read-only demo
-    // identity. Never reuse a previously stored staff/resident token in a
-    // public judge session.
     const bearer = token();
     if (bearer) {
       try {
         const who = await api('/api/auth/me');
-        const currentWorkspace = who.workspace_role || (who.role === 'guest' ? 'commander' : who.role);
-        if (who.access === 'read_only' && currentWorkspace === role) {
-          stateApi.user = publicDemoUser(who, role);
-          return stateApi.user;
-        }
-      } catch (_) {
-        // Expired or invalid sessions are discarded below.
-      }
-      try { localStorage.removeItem('vt'); } catch (_) {}
-      stateApi.user = null;
+        if ((allowedRole[role] || []).includes(who.role)) { stateApi.user = who; return who; }
+      } catch (_) { try { localStorage.removeItem('vt'); } catch (__) {} }
     }
-
-    try {
-      const profile = role === 'commander' ? 'commander' : await chooseDemoProfile(role);
-      if (!profile) return null;
-      return await startPublicDemo(role, profile);
-    } catch (error) {
-      showToast('Public demo is temporarily unavailable: ' + (error.message || 'Please try again.'), 'danger');
-      return null;
-    }
+    return loginModal(role);
   }
 
   function nearestStation(site, stations, maxKm = pilotRadiusKm()) {
@@ -4153,11 +4111,29 @@ out geom qt;`;
     return best && distance <= maxKm ? Object.assign({ distance_km: distance }, best) : null;
   }
 
+  function nearestCpcbStation(site, stations, freshOnly = true, maxKm = pilotRadiusKm()) {
+    if (!site || site.lat == null || site.lon == null) return null;
+    let best = null, distance = Infinity;
+    for (const station of stations || []) {
+      const aqi = Number(station && station.aqi);
+      if (!station || station.latitude == null || station.longitude == null || station.aqi == null) continue;
+      const lat = Number(station.latitude), lon = Number(station.longitude);
+      if (!Number.isFinite(aqi) || aqi < 0 || aqi > 500
+          || !Number.isFinite(lat) || !Number.isFinite(lon)
+          || (freshOnly && station.is_fresh !== true)) continue;
+      const d = haversineKm(site.lat, site.lon, lat, lon);
+      if (d < distance && d <= maxKm) { distance = d; best = station; }
+    }
+    return best ? Object.assign({}, best, { distance_km: distance }) : null;
+  }
+
   function setLiveReferencePoints(airshed, windData) {
     Object.keys(WARDS).forEach(k => delete WARDS[k]);
     const camsSites = airshed && airshed.cams_global && Array.isArray(airshed.cams_global.sites) ? airshed.cams_global.sites : [];
     const stations = airshed && airshed.ground_stations && Array.isArray(airshed.ground_stations.stations) ? airshed.ground_stations.stations : [];
     const waqiStations = airshed && airshed.waqi_aqi && Array.isArray(airshed.waqi_aqi.stations) ? airshed.waqi_aqi.stations : [];
+    const cpcbPayload = airshed && airshed.cpcb_aqi ? airshed.cpcb_aqi : {};
+    const cpcbStations = Array.isArray(cpcbPayload.stations) ? cpcbPayload.stations : [];
     const windSites = windData && Array.isArray(windData.sites) ? windData.sites : [];
     camsSites.forEach(site => {
       if (!site || site.lat == null || site.lon == null || !Number.isFinite(Number(site.lat)) || !Number.isFinite(Number(site.lon))) return;
@@ -4171,12 +4147,33 @@ out geom qt;`;
       const model = site.current_modelled || {};
       const waqiStation = nearestWaqiStation(site, waqiStations, pilotRadiusKm());
       if (waqiStation) {
-        point.aqi = Number(waqiStation.aqi);
-        point.aqiScale = (airshed.waqi_aqi && airshed.waqi_aqi.scale) || 'US AQI';
-        point.aqiSource = `WAQI station · ${waqiStation.name || 'monitor'} · ${num(waqiStation.distance_km,1)} km`;
-        point.aqiTime = waqiStation.observed_at || null;
-        point.aqiDistanceKm = waqiStation.distance_km;
+        point.waqiAqi = Number(waqiStation.aqi);
+        point.waqiScale = (airshed.waqi_aqi && airshed.waqi_aqi.scale) || 'US AQI';
+        point.waqiSource = `WAQI station · ${waqiStation.name || 'monitor'} · ${num(waqiStation.distance_km,1)} km`;
+        point.waqiTime = waqiStation.observed_at || null;
         point.waqiStation = waqiStation;
+        point.aqi = point.waqiAqi; point.aqiScale = point.waqiScale;
+        point.aqiSource = point.waqiSource; point.aqiTime = point.waqiTime;
+        point.aqiDistanceKm = waqiStation.distance_km;
+      }
+      const cpcbStation = nearestCpcbStation(site, cpcbStations, true, pilotRadiusKm());
+      const cpcbAnyStation = cpcbStation || nearestCpcbStation(site, cpcbStations, false, pilotRadiusKm());
+      point.cpcbAqiFresh = !!cpcbStation;
+      point.cpcbAqiCached = !!(cpcbPayload.cached_feed_rows || (cpcbAnyStation && cpcbAnyStation.data_class === 'official_cpcb_aqi_cached_live_feed'));
+      point.cpcbAqi = cpcbAnyStation ? Number(cpcbAnyStation.aqi) : null;
+      point.cpcbAqiStation = cpcbAnyStation ? (cpcbAnyStation.name || 'NSIT Dwarka CPCB') : null;
+      point.cpcbAqiTime = cpcbAnyStation ? (cpcbAnyStation.observed_at_utc || cpcbAnyStation.observed_at || null) : null;
+      point.cpcbAqiDistanceKm = cpcbAnyStation ? (cpcbAnyStation.distance_km ?? null) : null;
+      point.cpcbAqiMessage = [cpcbPayload.message, cpcbPayload.live_feed_error].filter(Boolean).join(' · ') || 'No station AQI record was returned by the CPCB connector.';
+      if (cpcbStation) {
+        point.aqi = Number(cpcbStation.aqi);
+        point.aqiScale = 'CPCB National AQI';
+        point.aqiSource = `CPCB station · ${cpcbStation.name || 'monitor'} · ${num(cpcbStation.distance_km,1)} km`;
+        point.aqiTime = cpcbStation.observed_at_utc || cpcbStation.observed_at || null;
+        point.aqiDistanceKm = cpcbStation.distance_km;
+        point.cpcbAqi = Number(cpcbStation.aqi);
+        point.cpcbAqiFresh = true;
+        point.cpcbAqiCached = !!(cpcbPayload.cached_feed_rows || cpcbStation.data_class === 'official_cpcb_aqi_cached_live_feed');
       }
       const station = nearestStation(site, stations, pilotRadiusKm());
       if (station) {
@@ -4233,12 +4230,23 @@ out geom qt;`;
       if (Number.isFinite(site.lat) && Number.isFinite(site.lon)) {
         const station = nearestStation(site, stations, pilotRadiusKm());
         const waqiStation = nearestWaqiStation(site, waqiStations, pilotRadiusKm());
+        const cpcbStation = nearestCpcbStation(site, cpcbStations, true, pilotRadiusKm());
+        const cpcbAnyStation = cpcbStation || nearestCpcbStation(site, cpcbStations, false, pilotRadiusKm());
         WARDS[site.id] = {
           id:site.id, name:'Dwarka Pilot Area', nameHi:'द्वारका पायलट क्षेत्र', lat:site.lat, lng:site.lon,
-          aqi:waqiStation ? Number(waqiStation.aqi) : null,
-          aqiScale:waqiStation ? ((airshed.waqi_aqi && airshed.waqi_aqi.scale) || 'US AQI') : null,
-          aqiSource:waqiStation ? `WAQI station · ${waqiStation.name || 'monitor'}` : null,
-          aqiTime:waqiStation?.observed_at || null, aqiDistanceKm:waqiStation?.distance_km ?? null,
+          aqi:cpcbStation ? Number(cpcbStation.aqi) : (waqiStation ? Number(waqiStation.aqi) : null),
+          aqiScale:cpcbStation ? 'CPCB National AQI' : (waqiStation ? ((airshed.waqi_aqi && airshed.waqi_aqi.scale) || 'US AQI') : null),
+          aqiSource:cpcbStation ? `CPCB station · ${cpcbStation.name || 'monitor'}` : (waqiStation ? `WAQI station · ${waqiStation.name || 'monitor'}` : null),
+          aqiTime:cpcbStation ? (cpcbStation.observed_at_utc || cpcbStation.observed_at || null) : (waqiStation?.observed_at || null),
+          aqiDistanceKm:cpcbStation ? cpcbStation.distance_km : (waqiStation?.distance_km ?? null),
+          waqiAqi:waqiStation ? Number(waqiStation.aqi) : null, waqiScale:(airshed.waqi_aqi && airshed.waqi_aqi.scale) || 'US AQI',
+          waqiSource:waqiStation ? `WAQI station · ${waqiStation.name || 'monitor'}` : null, waqiTime:waqiStation?.observed_at || null,
+          cpcbAqi:cpcbAnyStation ? Number(cpcbAnyStation.aqi) : null, cpcbAqiFresh:!!cpcbStation,
+          cpcbAqiCached:!!(cpcbPayload.cached_feed_rows || (cpcbAnyStation && cpcbAnyStation.data_class === 'official_cpcb_aqi_cached_live_feed')),
+          cpcbAqiStation:cpcbAnyStation ? (cpcbAnyStation.name || 'NSIT Dwarka CPCB') : null,
+          cpcbAqiTime:cpcbAnyStation ? (cpcbAnyStation.observed_at_utc || cpcbAnyStation.observed_at || null) : null,
+          cpcbAqiDistanceKm:cpcbAnyStation?.distance_km ?? null,
+          cpcbAqiMessage:cpcbPayload.message || cpcbPayload.live_feed_error || 'No station AQI record was returned by the CPCB connector.', 
           pm25:station ? station.pm2_5_ugm3 : null, pm10:station ? station.pm10_ugm3 : null,
           pm25Source:station ? `OpenAQ ground observation · ${station.name}` : null,
           pm10Source:station && station.pm10_ugm3 != null ? `OpenAQ ground observation · ${station.name}` : null,
@@ -4305,10 +4313,10 @@ out geom qt;`;
         wardName:nearest ? `${nearest.name} reference area` : (r.zone_id || 'Reported location'), category:reportKind(r.kind),
         note:r.description || '', photo:r.photo_url || null, lat:r.lat, lng:r.lon, status:reportStatus(r.status),
         rawStatus:r.status, createdAt:r.created_real, resolvedAt:r.status === 'resolved' ? r.resolved_at || null : null,
-        taskId:r.linked_task_id, assignedTo:r.assigned_to || null, linkedTaskStatus:r.linked_task_status || null,
-        autoAssigned:!!r.auto_assigned, isDemo:false, raw:r });
+        taskId:r.linked_task_id, isDemo:false, raw:r });
     });
-    stateApi.reports = rows || [];
+    stateApi.reports = (rows || []).filter(r => r && (r.is_demo === false || r.is_demo === 0)
+      && withinPilotScope(r.lat, r.lon));
   }
 
   function mapTasks(rows) {
@@ -4346,7 +4354,6 @@ out geom qt;`;
     const generation = ++stateApi.dataGeneration;
     const errors = Object.create(null);
     const role = stateApi.user.role;
-    const readOnlyDemo = stateApi.user.access === 'read_only';
     // Background polling stays quiet; progress count is kept in sync with the jobs below.
     const background = !options.force && !!stateApi.lastLoadedAt;
     const grp = (!background && window.VCProgress) ? VCProgress.group(options.force ? 'Refreshing live data' : 'Loading live data', 11) : null;
@@ -4358,12 +4365,12 @@ out geom qt;`;
         reports: optionalFetch('reports','/api/reports',errors,background),
         wind: staff ? optionalFetch('wind','/api/regional/wind' + (options.force ? '?refresh=true' : ''),errors,background) : Promise.resolve(null),
         tasks: staff ? optionalFetch('tasks','/api/tasks' + (role === 'inspector' ? '?assignee=' + encodeURIComponent(stateApi.user.username) : ''),errors,background) : Promise.resolve([]),
-        events: !readOnlyDemo && ['admin','officer','inspector'].includes(role) ? optionalFetch('events','/api/aeris/events',errors,background) : Promise.resolve([]),
+        events: ['admin','officer','inspector'].includes(role) ? optionalFetch('events','/api/aeris/events',errors,background) : Promise.resolve([]),
         aai: staff ? optionalFetch('aai','/api/aai/status',errors,background) : Promise.resolve(null),
-        priorityQueue: staff && !readOnlyDemo ? optionalFetch('priority_queue','/api/reports/priority-queue',errors,background) : Promise.resolve(null),
-        supabaseStatus: !readOnlyDemo && ['admin','officer'].includes(role) ? optionalFetch('supabase','/api/supabase/status',errors,background) : Promise.resolve(null),
+        priorityQueue: staff ? optionalFetch('priority_queue','/api/reports/priority-queue',errors,background) : Promise.resolve(null),
+        supabaseStatus: ['admin','officer'].includes(role) ? optionalFetch('supabase','/api/supabase/status',errors,background) : Promise.resolve(null),
         openaq: staff ? optionalFetch('openaq','/api/regional/openaq-network',errors,background) : Promise.resolve(null),
-        dwarka: ['admin','officer'].includes(role) ? optionalFetch('dwarka','/api/dwarka-model/status',errors,background) : Promise.resolve(null),
+        dwarka: ['admin','officer','inspector'].includes(role) ? optionalFetch('dwarka','/api/dwarka-model/status',errors,background) : Promise.resolve(null),
         aerisConfig: optionalFetch('aeris_config','/api/aeris/config',errors,background)
       };
       const keys = Object.keys(jobs);
@@ -4390,8 +4397,11 @@ out geom qt;`;
         };
       }
       if (result.air) setLiveReferencePoints(result.air, result.wind);
-      if (result.reports) mapReports(result.reports);
-      if (Array.isArray(result.tasks)) mapTasks(result.tasks);
+      // The authenticated VayuCommand API is the only operational source of truth.
+      // Always replace the legacy localStorage collections, even when an endpoint
+      // fails, so old seeded demo cards can never remain visible after sign-in.
+      mapReports(Array.isArray(result.reports) ? result.reports : []);
+      mapTasks(Array.isArray(result.tasks) ? result.tasks : []);
       if (Array.isArray(result.events)) mapEvents(result.events);
       if (stateApi.openaq && Array.isArray(stateApi.openaq.stations)) {
         // Replace the full inventory on every refresh so newly fetched live readings are never hidden by a stale first-load copy.
@@ -4468,11 +4478,14 @@ out geom qt;`;
 
   // Replace AERIS's old Supabase/localStorage store with VayuCommand operational APIs.
   Store.createReport = async function ({ category, note, photo, pos, wardId }) {
+    if (!photo || typeof photo !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/i.test(photo)) {
+      throw new Error('Attach a clear site photo before submitting the resident report.');
+    }
     if (!pos || !Number.isFinite(Number(pos.lat)) || !Number.isFinite(Number(pos.lng))) {
       throw new Error('Allow GPS access to submit a report. A ward centre will not be substituted for your location.');
     }
     const result = await api('/api/reports', { method:'POST', body:{ kind:reportKindApi(category), description:note, lat:pos.lat, lon:pos.lng,
-      photo_data_url:photo || null, contact:null, is_demo:false } });
+      photo_data_url:photo, contact:null, is_demo:false } });
     return result.code;
   };
   Store.assignReport = async function (complaint) {
@@ -4588,28 +4601,27 @@ out geom qt;`;
   };
 
   renderCommanderLiveTab = function (container, ward, meta) {
-    const circ = 276.46;
-    const safeMeta = meta || (original.getAqiMeta ? original.getAqiMeta(ward && ward.aqi) : {heroGrad:'linear-gradient(135deg,rgba(148,163,184,.12),rgba(255,253,249,.97))',heroBorder:'#CBD5E1',color:'#64748B',label:'AQI unavailable',badge:'bg-stone-100 text-stone-700 border-stone-300',alertLevel:'No CPCB AQI feed'});
+    const safeMeta = aqiMetaForPoint(ward) || meta || (original.getAqiMeta ? original.getAqiMeta(ward && ward.aqi) : {heroGrad:'linear-gradient(135deg,rgba(148,163,184,.12),rgba(255,253,249,.97))',heroBorder:'#CBD5E1',color:'#64748B',label:'AQI unavailable',badge:'bg-stone-100 text-stone-700 border-stone-300',alertLevel:'No CPCB AQI feed'});
     const aqiValue = ward && ward.aqi != null ? num(ward.aqi,0) : '—';
     const pm = ward && ward.pm25 != null ? num(ward.pm25,1) : '—';
     const pm10 = ward && ward.pm10 != null ? num(ward.pm10,1) : '—';
     const sourceClass = ward && ward.pm25DataClass === 'ground_station_observation' ? 'Fresh OpenAQ ground-station observation' : (ward && ward.pm25DataClass === 'regional_model_estimate' ? 'CAMS Global model estimate' : 'No eligible PM2.5 value');
     const topTask = SOPS.find(x=>x.wardId===ward.id && x.status==='Pending') || SOPS.find(x=>x.status==='Pending');
     const feedTime = stateApi.air && stateApi.air.generated_at ? `Live source response · ${fmtTime(stateApi.air.generated_at)}` : 'Live air data not available';
+    const cpcbChip = ward.cpcbAqiFresh && ward.cpcbAqi != null
+      ? `CPCB AQI: ${num(ward.cpcbAqi,0)} (${ward.cpcbAqiCached ? 'fresh observation · cached response' : 'fresh'})`
+      : ward.cpcbAqi != null ? `CPCB last value: ${num(ward.cpcbAqi,0)} (stale)` : 'CPCB AQI: no fresh station reading';
+    const cpcbReason = ward.cpcbAqiFresh
+      ? `${ward.cpcbAqiStation || 'NSIT Dwarka CPCB'} · ${ward.cpcbAqiTime ? fmtTime(ward.cpcbAqiTime) : 'timestamp not returned'} · ${num(ward.cpcbAqiDistanceKm,1)} km${ward.cpcbAqiCached ? ' · last saved official response; live fetch did not return a new payload' : ' · current official feed response'}`
+      : String(ward.cpcbAqiMessage || 'CPCB has not returned a fresh station record for this area.');
+    const waqiLine = ward.waqiAqi != null
+      ? `WAQI secondary reading: ${num(ward.waqiAqi,0)} ${escapeHtml(ward.waqiScale || 'US AQI')} · ${escapeHtml(ward.waqiSource || 'WAQI station')} · observed ${escapeHtml(ward.waqiTime || 'timestamp not supplied')}.`
+      : '';
     container.innerHTML = `
       <div class="space-y-5 fade-in">
         <div class="rounded-2xl border-2 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6" style="background:${safeMeta.heroGrad};border-color:${safeMeta.heroBorder}">
           <div class="flex flex-wrap sm:flex-nowrap items-center gap-5">
-            <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
-              <svg class="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(68,50,24,0.1)" stroke-width="9" />
-                <circle cx="50" cy="50" r="44" fill="none" stroke="${safeMeta.color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" />
-              </svg>
-              <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span class="font-mono-tech text-2xl font-extrabold" style="color:var(--text-main)">${aqiValue}</span>
-                <span class="text-[10px] font-bold uppercase text-center px-1" style="color:${safeMeta.color}">${escapeHtml(safeMeta.label || 'AQI unavailable')}</span>
-              </div>
-            </div>
+            ${aqiRingHtml(ward, safeMeta, null, true)}
             <div class="space-y-2 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-xl sm:text-2xl font-extrabold" style="color:var(--text-main)">${escapeHtml(ward.name)} Overview</h2>
@@ -4619,10 +4631,10 @@ out geom qt;`;
               <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
                 <span class="px-2.5 py-1 rounded-lg border font-mono-tech" style="background:var(--bg-card-solid);border-color:var(--border-subtle)">PM2.5: <strong>${pm}</strong> µg/m³</span>
                 <span class="px-2.5 py-1 rounded-lg border font-mono-tech" style="background:var(--bg-card-solid);border-color:var(--border-subtle)">PM10: <strong>${pm10}</strong> µg/m³</span>
-                <span class="px-2.5 py-1 rounded-lg border" style="background:var(--bg-card-solid);border-color:var(--border-subtle)">CPCB AQI: <strong>Not supplied</strong></span>
+                <span class="px-2.5 py-1 rounded-lg border" title="${escapeHtml(cpcbReason)}" style="background:var(--bg-card-solid);border-color:var(--border-subtle)">${escapeHtml(cpcbChip)}</span>
                 <span class="px-2.5 py-1 rounded-lg border inline-flex items-center gap-1" style="background:var(--bg-card-solid);border-color:var(--border-subtle)"><i data-lucide="wind" class="w-3.5 h-3.5 text-teal-700"></i>${escapeHtml(ward.windLabel || 'Wind unavailable')}</span>
               </div>
-              <p class="text-[11px] leading-relaxed" style="color:var(--text-muted)">AQI: ${ward.aqi == null ? 'not available' : `${num(ward.aqi,0)} ${escapeHtml(ward.aqiScale||'AQI')}`} · ${escapeHtml(ward.aqiSource||'No fresh WAQI station inside the Dwarka pilot radius')} · WAQI provider observation time: ${escapeHtml(ward.aqiTime||'not supplied')}.</p><p class="text-[11px] leading-relaxed" style="color:var(--text-muted)">PM2.5 class: ${escapeHtml(sourceClass)} · source: ${escapeHtml(ward.pm25Source || 'not returned')} · timestamp: ${escapeHtml(ward.pm25Time || 'not supplied')} · reference point, not a municipal ward boundary.</p>
+              <p class="text-[11px] leading-relaxed" style="color:var(--text-muted)">AQI: ${ward.aqi == null ? 'not available' : `${num(ward.aqi,0)} ${escapeHtml(ward.aqiScale||'AQI')}`} · ${escapeHtml(ward.aqiSource||'No fresh, verified station AQI inside the Dwarka pilot radius')} · observed: ${escapeHtml(ward.aqiTime ? fmtTime(ward.aqiTime) : 'timestamp not supplied')}.</p>${waqiLine ? `<p class="text-[11px] leading-relaxed" style="color:var(--text-muted)">${waqiLine}</p>` : ''}<p class="text-[11px] leading-relaxed" style="color:var(--text-muted)">CPCB feed status: ${escapeHtml(cpcbReason)}.</p><p class="text-[11px] leading-relaxed" style="color:var(--text-muted)">PM2.5 class: ${escapeHtml(sourceClass)} · source: ${escapeHtml(ward.pm25Source || 'not returned')} · timestamp: ${escapeHtml(ward.pm25Time || 'not supplied')} · reference point, not a municipal ward boundary.</p>
             </div>
           </div>
           <div class="border rounded-2xl p-4 lg:max-w-sm w-full space-y-2.5 shadow-sm" style="background:var(--bg-card-solid);border-color:var(--border-subtle)">
@@ -4825,20 +4837,7 @@ out geom qt;`;
 
   renderCommanderSopsTab = function (container) {
     const tasks = state.nightGuardOnly ? SOPS.filter(s=>s.nightGuardProtocol) : SOPS;
-    const reportCards = COMPLAINTS.map(c => {
-      const linkedTask = !!c.taskId;
-      const taskInfo = linkedTask
-        ? `<div class="rounded-lg p-2 text-[11px]" style="background:var(--bg-muted);color:var(--text-main)"><strong>Field task TASK-${c.taskId} assigned${c.assignedTo ? ` to ${escapeHtml(c.assignedTo)}` : ''}</strong><div style="color:var(--text-muted)">Site verification pending · complaint remains unverified</div></div>`
-        : c.status === 'Resolved'
-          ? '<div class="text-[11px] font-bold text-emerald-700">✓ Resolved after officer approval</div>'
-          : c.status === 'Received'
-            ? `<button type="button" onclick="convertComplaintToSop(${c.key})" class="w-full py-2 rounded-xl btn-primary text-xs font-bold">Verify &amp; assign field inspector</button>`
-            : c.status === 'Verified'
-              ? `<button type="button" onclick="convertComplaintToSop(${c.key})" class="w-full py-2 rounded-xl btn-primary text-xs font-bold">Create &amp; dispatch field task</button>`
-              : `<div class="text-[11px] font-bold text-amber-800">Assignment pending</div>`;
-      return `<div class="rounded-xl p-3.5 border space-y-2" style="background:var(--bg-card-solid);border-color:var(--border-subtle)"><div class="flex items-center justify-between text-[11px]"><span class="font-mono-tech font-bold" style="color:var(--primary)">${escapeHtml(c.id)} · ${escapeHtml(fmtTime(c.createdAt))}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusPill(c.status)}">${escapeHtml(c.status)}</span></div><div class="flex gap-3">${reportPhoto(c)}<div class="min-w-0"><p class="text-xs font-extrabold text-amber-800">${escapeHtml(c.category)} · ${escapeHtml(c.wardName)}</p><p class="text-xs break-words" style="color:var(--text-main)">${escapeHtml(c.note)}</p><p class="text-[10px] mt-1" style="color:var(--text-muted)">GPS: ${Number.isFinite(Number(c.lat))?`${num(c.lat,5)}, ${num(c.lng,5)}`:'not provided'}</p></div></div>${taskInfo}</div>`;
-    }).join('');
-    container.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 fade-in"><div class="xl:col-span-7 aeris-card rounded-2xl p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-base font-extrabold" style="color:var(--text-main)">Inter-Agency Field Tasks</h3><p class="text-xs" style="color:var(--text-muted)">Only operational tasks linked to non-demo resident reports are shown here.</p></div><label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/80 border border-amber-300 text-xs font-bold text-amber-950 cursor-pointer"><input type="checkbox" ${state.nightGuardOnly?'checked':''} onchange="state.nightGuardOnly=!state.nightGuardOnly;renderWorkspace()" class="accent-amber-600 w-4 h-4 rounded"/><span>Possible burning checks only</span></label></div><div class="space-y-3">${tasks.map(t=>`<div class="rounded-xl p-4 border space-y-3" style="background:var(--bg-card-solid);border-color:var(--border-subtle)"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="space-y-1.5 min-w-0"><div class="flex flex-wrap items-center gap-2 text-[11px]"><span class="font-mono-tech font-bold" style="color:var(--primary)">${escapeHtml(t.id)}</span><span class="px-2 py-0.5 rounded-md font-bold" style="background:var(--bg-muted);color:var(--text-main)">${escapeHtml(t.agency)}</span><span class="font-semibold" style="color:var(--text-muted)">${escapeHtml(t.wardName)}</span>${t.nightGuardProtocol?'<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">Burn verification</span>':''}</div><p class="text-sm font-bold" style="color:var(--text-main)">${escapeHtml(t.title)}</p><p class="text-[10px]" style="color:var(--text-muted)">Assigned to: ${escapeHtml(t.assignee||'Unassigned')} · priority: ${escapeHtml(t.priority||'not supplied')}</p>${t.priorityReason?`<p class="text-[10px]" style="color:var(--text-muted)">Why this priority: ${escapeHtml(t.priorityReason)}</p>`:''}</div><div class="flex sm:flex-col items-center sm:items-end justify-between gap-2"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusPill(t.status)}">${escapeHtml(t.status)}</span>${t.status==='Submitted for Review'?`<button type="button" onclick="verifyAerisTask(${t.key},true)" class="px-3.5 py-1.5 rounded-xl btn-primary text-xs font-bold">Verify completion</button><button type="button" onclick="verifyAerisTask(${t.key},false)" class="px-3.5 py-1.5 rounded-xl border text-xs font-bold">Reject</button>`:''}</div></div>${proofBlock(t,false)}${t.reportId?`<p class="text-[10px]" style="color:var(--text-muted)">Linked resident report: ${escapeHtml(t.reportId)}</p>`:''}</div>`).join('')||'<p class="text-xs" style="color:var(--text-muted)">No report-linked operational tasks are available.</p>'}</div></div><div class="xl:col-span-5 aeris-card rounded-2xl p-5 space-y-4"><div><h3 class="text-base font-extrabold" style="color:var(--text-main)">Citizen Smoke &amp; Dust Reports</h3><p class="text-xs" style="color:var(--text-muted)">New resident reports appear live. In-scope reports are auto-assigned to the least-loaded active inspector; every complaint stays unverified until officer review.</p></div><div class="space-y-3">${reportCards||'<p class="text-xs" style="color:var(--text-muted)">No resident reports yet.</p>'}</div></div></div>`;
+    container.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-12 gap-5 fade-in"><div class="xl:col-span-7 aeris-card rounded-2xl p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-base font-extrabold" style="color:var(--text-main)">Inter-Agency Field Tasks</h3><p class="text-xs" style="color:var(--text-muted)">Live operations include reports from registered resident accounts inside the Dwarka pilot. Quick-start test-account reports are retained in history, not shown here.</p></div><label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/80 border border-amber-300 text-xs font-bold text-amber-950 cursor-pointer"><input type="checkbox" ${state.nightGuardOnly?'checked':''} onchange="state.nightGuardOnly=!state.nightGuardOnly;renderWorkspace()" class="accent-amber-600 w-4 h-4 rounded"/><span>Possible burning checks only</span></label></div><div class="space-y-3">${tasks.map(t=>`<div class="rounded-xl p-4 border space-y-3" style="background:var(--bg-card-solid);border-color:var(--border-subtle)"><div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div class="space-y-1.5 min-w-0"><div class="flex flex-wrap items-center gap-2 text-[11px]"><span class="font-mono-tech font-bold" style="color:var(--primary)">${escapeHtml(t.id)}</span><span class="px-2 py-0.5 rounded-md font-bold" style="background:var(--bg-muted);color:var(--text-main)">${escapeHtml(t.agency)}</span><span class="font-semibold" style="color:var(--text-muted)">${escapeHtml(t.wardName)}</span>${t.nightGuardProtocol?'<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">Burn verification</span>':''}</div><p class="text-sm font-bold" style="color:var(--text-main)">${escapeHtml(t.title)}</p><p class="text-[10px]" style="color:var(--text-muted)">Assigned to: ${escapeHtml(t.assignee||'Unassigned')} · priority: ${escapeHtml(t.priority||'not supplied')}</p>${t.priorityReason?`<p class="text-[10px]" style="color:var(--text-muted)">Why this priority: ${escapeHtml(t.priorityReason)}</p>`:''}</div><div class="flex sm:flex-col items-center sm:items-end justify-between gap-2"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${getStatusPill(t.status)}">${escapeHtml(t.status)}</span>${t.status==='Pending'?`<button type="button" onclick="dispatchSop(${t.key})" class="px-3.5 py-1.5 rounded-xl btn-accent text-xs font-bold shadow-sm">Send to Team</button>`:''}${t.status==='Submitted for Review'?`<button type="button" onclick="verifyAerisTask(${t.key},true)" class="px-3.5 py-1.5 rounded-xl btn-primary text-xs font-bold">Verify completion</button><button type="button" onclick="verifyAerisTask(${t.key},false)" class="px-3.5 py-1.5 rounded-xl border text-xs font-bold">Reject</button>`:''}</div></div>${proofBlock(t,false)}${t.reportId?`<p class="text-[10px]" style="color:var(--text-muted)">Linked resident report: ${escapeHtml(t.reportId)}</p>`:''}</div>`).join('')||'<p class="text-xs" style="color:var(--text-muted)">No report-linked operational tasks are available.</p>'}</div></div><div class="xl:col-span-5 aeris-card rounded-2xl p-5 space-y-4"><div><h3 class="text-base font-extrabold" style="color:var(--text-main)">Citizen Smoke &amp; Dust Reports</h3><p class="text-xs" style="color:var(--text-muted)">Reports are created with real device GPS; assigning creates a field task only inside the configured action coverage.</p></div><div class="space-y-3">${COMPLAINTS.map(c=>`<div class="rounded-xl p-3.5 border space-y-2" style="background:var(--bg-card-solid);border-color:var(--border-subtle)"><div class="flex items-center justify-between text-[11px]"><span class="font-mono-tech font-bold" style="color:var(--primary)">${escapeHtml(c.id)} · ${escapeHtml(fmtTime(c.createdAt))}</span><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusPill(c.status)}">${escapeHtml(c.status)}</span></div><div class="flex gap-3">${reportPhoto(c)}<div class="min-w-0"><p class="text-xs font-extrabold text-amber-800">${escapeHtml(c.category)} · ${escapeHtml(c.wardName)}</p><p class="text-xs break-words" style="color:var(--text-main)">${escapeHtml(c.note)}</p><p class="text-[10px] mt-1" style="color:var(--text-muted)">GPS: ${Number.isFinite(Number(c.lat))?`${num(c.lat,5)}, ${num(c.lng,5)}`:'not provided'}</p></div></div>${c.status==='Received'?`<button type="button" onclick="convertComplaintToSop(${c.key})" class="w-full py-2 rounded-xl btn-primary text-xs font-bold">Verify &amp; assign field inspector</button>`:c.status==='Verified'?`<button type="button" onclick="convertComplaintToSop(${c.key})" class="w-full py-2 rounded-xl btn-primary text-xs font-bold">Create &amp; dispatch field task</button>`:c.status==='Resolved'?'<div class="text-[11px] font-bold text-emerald-700">✓ Resolved after officer verification</div>':`<div class="text-[11px] font-bold text-amber-800">Linked task: ${c.taskId?'TASK-'+c.taskId:'assignment pending'}</div>`}</div>`).join('')||'<p class="text-xs" style="color:var(--text-muted)">No resident reports yet.</p>'}</div></div></div>`;
   };
 
   async function verifyAerisTask(key, approve) {
@@ -4849,7 +4848,7 @@ out geom qt;`;
 
   renderCommanderBroadcastTab = function (container, ward) {
     const pm = ward.pm25 == null ? 'not available' : `${num(ward.pm25,1)} µg/m³`;
-    container.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-12 gap-6 fade-in"><div class="xl:col-span-6 aeris-card rounded-2xl p-6 space-y-5"><div><h3 class="text-base font-extrabold" style="color:var(--text-main)">Alert Preview &amp; Shift Report</h3><p class="text-xs" style="color:var(--text-muted)">Preview and log an advisory; this button does not send SMS, WhatsApp or IVR calls.</p></div><div class="rounded-2xl p-4 border space-y-3 ${state.ivrPlaying?'ivr-playing':''}" style="background:var(--bg-muted);border-color:var(--border-subtle)"><div class="flex items-center gap-2.5"><button type="button" onclick="playHindiIvr()" aria-label="Play Hindi voice advisory" class="w-10 h-10 rounded-full btn-primary flex items-center justify-center"><i data-lucide="volume-2" class="w-5 h-5"></i></button><div><p class="text-xs font-extrabold" style="color:var(--text-main)">Play Hindi Voice Advisory</p><p class="font-mono-tech text-[10px]" style="color:var(--text-muted)">${escapeHtml(ward.name)} · PM2.5 ${pm}</p></div></div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><button type="button" onclick="broadcastToResidents()" class="w-full py-3 px-4 rounded-xl btn-accent text-xs font-extrabold">Log Alert Draft (not sent)</button><button type="button" onclick="exportShiftPdf()" class="w-full py-3 px-4 rounded-xl btn-primary text-xs font-extrabold">Download Shift Summary (PDF)</button></div></div><div class="xl:col-span-6 flex items-center justify-center"><div class="w-full max-w-sm rounded-[2rem] bg-stone-900 p-3 shadow-2xl border-4 border-stone-800"><div class="rounded-[1.5rem] p-4 space-y-3" style="background:var(--bg-canvas)"><div class="flex items-center justify-between text-[10px] font-mono-tech pb-2 border-b" style="color:var(--text-muted);border-color:var(--border-subtle)"><span>ADVISORY PREVIEW</span><span>NOT SENT</span></div><div class="rounded-2xl rounded-tl-sm border p-3.5 shadow-sm space-y-2 text-xs leading-relaxed" style="background:var(--bg-card-solid);border-color:var(--border-subtle);color:var(--text-main)"><p class="font-extrabold">${escapeHtml(ward.name)} · PM2.5 ${pm}</p><p>${escapeHtml(alertText(ward))}</p><p class="text-[10px]" style="color:var(--text-muted)">Source: ${escapeHtml(ward.pm25Source||'not available')} · CPCB AQI not supplied.</p></div></div></div></div></div>`;
+    container.innerHTML = `<div class="grid grid-cols-1 xl:grid-cols-12 gap-6 fade-in"><div class="xl:col-span-6 aeris-card rounded-2xl p-6 space-y-5"><div><h3 class="text-base font-extrabold" style="color:var(--text-main)">Alert Preview &amp; Shift Report</h3><p class="text-xs" style="color:var(--text-muted)">Send this advisory to opted-in WhatsApp phone numbers configured in WATI. The WATI API key and recipient list must be configured on the server.</p></div><div class="rounded-2xl p-4 border space-y-3 ${state.ivrPlaying?'ivr-playing':''}" style="background:var(--bg-muted);border-color:var(--border-subtle)"><div class="flex items-center gap-2.5"><button type="button" onclick="playHindiIvr()" aria-label="Play Hindi voice advisory" class="w-10 h-10 rounded-full btn-primary flex items-center justify-center"><i data-lucide="volume-2" class="w-5 h-5"></i></button><div><p class="text-xs font-extrabold" style="color:var(--text-main)">Play Hindi Voice Advisory</p><p class="font-mono-tech text-[10px]" style="color:var(--text-muted)">${escapeHtml(ward.name)} · PM2.5 ${pm}</p></div></div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><button type="button" onclick="broadcastToResidents()" class="w-full py-3 px-4 rounded-xl btn-accent text-xs font-extrabold">Send Alert to Residents</button><button type="button" onclick="exportShiftPdf()" class="w-full py-3 px-4 rounded-xl btn-primary text-xs font-extrabold">Download Shift Summary (PDF)</button></div></div><div class="xl:col-span-6 flex items-center justify-center"><div class="w-full max-w-sm rounded-[2rem] bg-stone-900 p-3 shadow-2xl border-4 border-stone-800"><div class="rounded-[1.5rem] p-4 space-y-3" style="background:var(--bg-canvas)"><div class="flex items-center justify-between text-[10px] font-mono-tech pb-2 border-b" style="color:var(--text-muted);border-color:var(--border-subtle)"><span>ADVISORY PREVIEW</span><span>READY TO SEND</span></div><div class="rounded-2xl rounded-tl-sm border p-3.5 shadow-sm space-y-2 text-xs leading-relaxed" style="background:var(--bg-card-solid);border-color:var(--border-subtle);color:var(--text-main)"><p class="font-extrabold">${escapeHtml(ward.name)} · PM2.5 ${pm}</p><p>${escapeHtml(alertText(ward))}</p><p class="text-[10px]" style="color:var(--text-muted)">PM2.5 source: ${escapeHtml(ward.pm25Source||'not available')} · ${ward.cpcbAqiFresh && ward.cpcbAqi!=null ? `CPCB National AQI ${num(ward.cpcbAqi,0)} at ${escapeHtml(ward.cpcbAqiStation||'NSIT Dwarka CPCB')} (observed ${escapeHtml(ward.cpcbAqiTime||'timestamp unavailable')})` : `CPCB status: ${escapeHtml(ward.cpcbAqiMessage||'no fresh station reading')}`}</p></div></div></div></div></div>`;
   };
 
   exportShiftPdf = function () {
@@ -4865,7 +4864,8 @@ out geom qt;`;
     write(`Reference point: ${ward.name} (${ward.lat}, ${ward.lng})`);
     write(`PM2.5: ${ward.pm25 == null ? 'not available' : ward.pm25+' ug/m3'} · source ${ward.pm25Source || 'not available'} · timestamp ${ward.pm25Time || 'not supplied'}`);
     write(`PM10: ${ward.pm10 == null ? 'not available' : ward.pm10+' ug/m3'} · source ${ward.pm10Source || 'not available'}`);
-    write('CPCB AQI: not supplied by these feeds. Do not infer AQI from PM2.5 alone.');
+    write(`CPCB National AQI: ${ward.cpcbAqiFresh && ward.cpcbAqi != null ? `${ward.cpcbAqi} at ${ward.cpcbAqiStation || 'NSIT Dwarka CPCB'} · observed ${ward.cpcbAqiTime || 'timestamp unavailable'}` : ward.cpcbAqiMessage || 'No fresh CPCB station AQI was returned. Do not infer AQI from PM2.5 alone.'}`);
+    if (ward.waqiAqi != null) write(`Separate WAQI / US AQI reading: ${ward.waqiAqi} · ${ward.waqiSource || 'WAQI'} · observed ${ward.waqiTime || 'timestamp unavailable'}`);
     write(`Wind: ${ward.windLabel || 'not available'} · source class ${ward.windDataClass || 'unavailable'}`);
     write('CAMS forecast (PM2.5, ug/m3):');
     (ward.horizon||[]).forEach(h=>write(`${h.label}: ${h.pm25 == null ? 'not available' : h.pm25} · valid ${h.validTime || 'unknown'}`));
@@ -4885,7 +4885,7 @@ out geom qt;`;
     {id:'vc-regional',label:'Dwarka Air Overview & Forecast',icon:'activity'},
     {id:'vc-aai',label:'Adaptive Airshed AI',icon:'brain-circuit'},
     {id:'vc-satellite',label:'Satellite & Fire Signals',icon:'satellite'},
-    {id:'vc-benchmark',label:'Dwarka Model Benchmark',icon:'chart-line'},
+    {id:'vc-benchmark',label:'Dwarka Historical Model',icon:'chart-line'},
     {id:'vc-health',label:'Data & Model Health',icon:'heart-pulse'},
     {id:'vc-complaint-ai',label:'Complaint Intelligence',icon:'scan-search'},
     {id:'vc-history',label:'Wind Forecast History',icon:'database'}
@@ -4894,10 +4894,16 @@ out geom qt;`;
   function customCard(title,subtitle,body) {
     return `<div class="space-y-4 fade-in"><div class="aeris-card rounded-2xl p-5 space-y-1"><h3 class="text-base font-extrabold" style="color:var(--text-main)">${escapeHtml(title)}</h3><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(subtitle||'')}</p></div>${body}</div>`;
   }
-  function sourceStateCard(name, obj) {
-    const status = obj && obj.status || 'not loaded';
-    const msg = obj && (obj.message || obj.error || obj.interpretation) || 'No status message returned.';
-    return `<div class="aeris-card rounded-2xl p-4 space-y-2"><div class="flex justify-between items-center gap-2"><strong class="text-sm">${escapeHtml(name)}</strong><span class="px-2 py-1 rounded-full text-[10px] font-bold border" style="border-color:var(--border-subtle)">${escapeHtml(status)}</span></div><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(msg)}</p></div>`;
+  function sourceStateCard(name, obj, fetchError = '') {
+    let status = obj && obj.status;
+    let msg = obj && (obj.message || obj.error || obj.interpretation);
+    if (obj && !status && typeof obj.available === 'boolean') status = obj.available ? (obj.runtime_compatible === false ? 'runtime mismatch' : 'available') : 'artifacts missing';
+    if (!obj) {
+      status = fetchError ? 'unavailable' : 'not checked';
+      msg = fetchError || 'Status has not been fetched yet. Use Refresh all available feeds to check this connector.';
+    }
+    if (!msg) msg = 'The connector returned status data but did not include a description.';
+    return `<div class="aeris-card rounded-2xl p-4 space-y-2"><div class="flex justify-between items-center gap-2"><strong class="text-sm">${escapeHtml(name)}</strong><span class="px-2 py-1 rounded-full text-[10px] font-bold border" style="border-color:var(--border-subtle)">${escapeHtml(status || 'status unavailable')}</span></div><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(msg)}</p></div>`;
   }
 
   function renderExtraRegional(container) {
@@ -4933,8 +4939,10 @@ out geom qt;`;
         ? 'History exists, but no Dwarka-scope pilot champion is currently approved. Run Train / validate and inspect the promotion result.'
         : 'No regional AAI champion is active yet. The local training pipeline is ready, but real OpenAQ hourly history must be collected first.';
     const forecasts=(forecast?.forecasts||[]).map(row=>`<div class="aeris-card rounded-xl p-3 space-y-2"><div class="flex justify-between gap-2"><strong class="text-xs">${escapeHtml(row.station_name||'OpenAQ station')}</strong><span class="text-[10px]">${row.stale?'<b style="color:#b45309">STALE · '+Math.round(row.age_hours)+'h old</b> · ':''}${escapeHtml(row.provider||'Provider unavailable')}</span></div><div class="text-[10px]" style="color:var(--text-muted)">Current PM2.5 ${row.current_pm25_ugm3==null?'—':num(row.current_pm25_ugm3,1)+' µg/m³'} · observed ${escapeHtml(row.observed_at_local||'time unavailable')} · ${escapeHtml(row.model_scope||'')}</div><div class="grid grid-cols-3 gap-2">${[24,48,72].map(h=>{const x=(row.horizons||{})[String(h)]||{};return `<div class="rounded-lg p-2" style="background:var(--bg-muted)"><div class="text-[10px]">+${h}h</div><div class="font-mono-tech text-sm font-extrabold">${x.value==null?'—':num(x.value,1)}</div><div class="text-[9px]">${escapeHtml(x.status||'not returned')}</div></div>`;}).join('')}</div></div>`).join('');
-    container.innerHTML=customCard('Adaptive Airshed Intelligence (AAI V1)','This is a real local scikit-learn training pipeline; Kaggle is not required. It downloads actual OpenAQ v3 hourly PM2.5 history, fits candidate regressors, validates on later dates, and publishes only approved +24h/+48h/+72h models. The Dwarka V2.1 pickles are a separate single-station benchmark.',`<div class="aeris-card rounded-2xl p-4 space-y-2"><h4 class="text-sm font-extrabold">Which AI is training?</h4><p class="text-xs" style="color:var(--text-muted)">Target: future hourly PM2.5 (µg/m³). Candidates: HistGradientBoostingRegressor, RandomForestRegressor and ExtraTreesRegressor. Features: recent PM2.5 lags/rolling trends, hour/day-of-year, location and same-hour nearby Dwarka monitor context. Each horizon is trained separately.</p><p class="text-xs" style="color:var(--text-muted)">Training runs on this VayuCommand computer from the API-collected SQLite history. No Kaggle notebook is used by AAI V1. If stored history/readiness is insufficient, the page must say not ready and must not claim that a model is trained.</p><p class="text-xs font-bold" style="color:var(--accent)">Current model state: ${escapeHtml(aaiReadinessText)}</p></div><div class="grid grid-cols-1 md:grid-cols-3 gap-3">${sourceStateCard('AAI status',a)}${sourceStateCard('Hourly history', {status:d.rows ? 'data available' : 'needs collection',message:`${d.rows||0} stored hourly rows across ${d.stations||0} stations. Eligible sensor inventory: ${a.sensor_inventory_eligible||0}.`})}<div class="aeris-card rounded-2xl p-4 space-y-2"><strong class="text-sm">Collection, training & forecast controls</strong><p class="text-xs" style="color:var(--text-muted)">Collection uses real OpenAQ history. Training promotes a horizon only after its chronological validation gates pass. Forecasts are shown only for approved models and eligible fresh stations.</p><div class="flex flex-wrap gap-2">${canTrain?'<button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="startAaiCollection()">Collect 90 days</button><button class="btn-accent rounded-xl px-3 py-2 text-xs font-bold" onclick="startAaiTraining()">Train / validate</button>':''}<button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshAaiStatus()">Refresh status</button><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshAaiForecast()">Load approved forecasts</button><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshAaiBenchmark()">Benchmark readiness</button></div></div></div><div class="grid grid-cols-1 md:grid-cols-3 gap-3">${models}</div><div class="aeris-card rounded-2xl p-4 space-y-2"><h4 class="text-sm font-extrabold">Approved Dwarka pilot AAI predictions</h4><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(forecast?.note||'Forecast not requested yet. The Dwarka V2.1 benchmark and CAMS values are not substituted for AAI.')}</p><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${forecasts||'<p class="text-xs" style="color:var(--text-muted)">No approved AAI station forecasts returned for the current data/freshness gate.</p>'}</div></div><div class="aeris-card rounded-2xl p-4"><h4 class="text-sm font-extrabold">Training results, readiness &amp; models</h4><div class="mt-2">${window.VCModelUI ? VCModelUI.aaiState(a, stateApi.aaiBenchmark) : prettyData({collection_job:a.collect_job||null,training_job:a.train_job||null,collection_report:a.collection_report||null,training_readiness:a.training_readiness||null,active_models:active,benchmark:stateApi.aaiBenchmark||null})}</div></div>`);
+    const benchmarkUiState=stateApi.aaiBenchmark||{status:stateApi.dataErrors.aai_benchmark?'error':(stateApi.aaiBenchmarkLoading?'loading':'not_checked'),message:stateApi.dataErrors.aai_benchmark||'Dwarka benchmark status is being checked automatically. Use Benchmark readiness to retry.'};
+    container.innerHTML=customCard('Adaptive Airshed Intelligence (AAI V1)','This is a real local scikit-learn training pipeline; Kaggle is not required. It downloads actual OpenAQ v3 hourly PM2.5 history, fits candidate regressors, validates on later dates, and publishes only approved +24h/+48h/+72h models. The Dwarka V2.1 pickles are a separate single-station benchmark.',`<div class="aeris-card rounded-2xl p-4 space-y-2"><h4 class="text-sm font-extrabold">Which AI is training?</h4><p class="text-xs" style="color:var(--text-muted)">Target: future hourly PM2.5 (µg/m³). Candidates: HistGradientBoostingRegressor, RandomForestRegressor and ExtraTreesRegressor. Features: recent PM2.5 lags/rolling trends, hour/day-of-year, location and same-hour nearby Dwarka monitor context. Each horizon is trained separately.</p><p class="text-xs" style="color:var(--text-muted)">Training runs on this VayuCommand computer from the API-collected SQLite history. No Kaggle notebook is used by AAI V1. If stored history/readiness is insufficient, the page must say not ready and must not claim that a model is trained.</p><p class="text-xs font-bold" style="color:var(--accent)">Current model state: ${escapeHtml(aaiReadinessText)}</p></div><div class="grid grid-cols-1 md:grid-cols-3 gap-3">${sourceStateCard('AAI status',a)}${sourceStateCard('Hourly history', {status:d.rows ? 'data available' : 'needs collection',message:`${d.rows||0} stored hourly rows across ${d.stations||0} stations. Eligible sensor inventory: ${a.sensor_inventory_eligible||0}.`})}<div class="aeris-card rounded-2xl p-4 space-y-2"><strong class="text-sm">Collection, training & forecast controls</strong><p class="text-xs" style="color:var(--text-muted)">Collection uses real OpenAQ history. Training promotes a horizon only after its chronological validation gates pass. Forecasts are shown only for approved models and eligible fresh stations.</p><div class="flex flex-wrap gap-2">${canTrain?'<button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="startAaiCollection()">Collect 90 days</button><button class="btn-accent rounded-xl px-3 py-2 text-xs font-bold" onclick="startAaiTraining()">Train / validate</button>':''}<button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshAaiStatus()">Refresh status</button><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshAaiForecast()">Load approved forecasts</button><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshAaiBenchmark()">Benchmark readiness</button></div></div></div><div class="grid grid-cols-1 md:grid-cols-3 gap-3">${models}</div><div class="aeris-card rounded-2xl p-4 space-y-2"><h4 class="text-sm font-extrabold">Approved Dwarka pilot AAI predictions</h4><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(forecast?.note||'Forecast not requested yet. The Dwarka V2.1 benchmark and CAMS values are not substituted for AAI.')}</p><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${forecasts||'<p class="text-xs" style="color:var(--text-muted)">No approved AAI station forecasts returned for the current data/freshness gate.</p>'}</div></div><div class="aeris-card rounded-2xl p-4"><h4 class="text-sm font-extrabold">Training results, readiness &amp; models</h4><div class="mt-2">${window.VCModelUI ? VCModelUI.aaiState(a, benchmarkUiState) : prettyData({collection_job:a.collect_job||null,training_job:a.train_job||null,collection_report:a.collection_report||null,training_readiness:a.training_readiness||null,active_models:active,benchmark:benchmarkUiState})}</div></div>`);
     paintAaiJobs(container);
+    if(!stateApi.aaiBenchmark && !stateApi.aaiBenchmarkLoading && !stateApi.dataErrors.aai_benchmark) refreshAaiBenchmark();
   }
   // ---- AAI background jobs: real progress (collection has processed/total from the backend) ----
   const aaiRunning = j => !!j && ['queued','running'].includes(j.status);
@@ -4992,17 +5000,47 @@ out geom qt;`;
   async function startAaiTraining(){try{const x=await api('/api/aai/train',{method:'POST'});showToast(x.message||x.status||'Training started');await refreshAaiStatus();watchAaiJobs();}catch(e){showToast(e.message,'danger');}}
   window.refreshAaiStatus=refreshAaiStatus;window.startAaiCollection=startAaiCollection;window.startAaiTraining=startAaiTraining;
 
-  async function refreshAaiBenchmark(){try{stateApi.aaiBenchmark=await api('/api/aai/benchmark');renderWorkspace();}catch(e){showToast(e.message,'danger');}}
+  async function refreshAaiBenchmark(){
+    if(stateApi.aaiBenchmarkLoading)return;
+    stateApi.aaiBenchmarkLoading=true;
+    try{stateApi.aaiBenchmark=await api('/api/aai/benchmark');delete stateApi.dataErrors.aai_benchmark;}
+    catch(e){stateApi.dataErrors.aai_benchmark=e.message;showToast('Dwarka benchmark status failed: '+e.message,'danger');}
+    finally{stateApi.aaiBenchmarkLoading=false;renderWorkspace();}
+  }
   window.refreshAaiBenchmark=refreshAaiBenchmark;
 
   function renderExtraComplaintIntel(container){
-    const reports=(stateApi.reports||[]).filter(r=>!r.is_demo);
-    if(!stateApi.selectedComplaintCode && reports.length)stateApi.selectedComplaintCode=reports[0].code;
+    // The priority queue and general report list are refreshed independently.
+    // Merge by report code so every currently ranked report is selectable even
+    // when the general list is one polling cycle behind.
+    const queue=stateApi.priorityQueue||{items:[],status:'not_loaded'};
+    const queueItems=Array.isArray(queue.items)?queue.items:[];
+    const reportByCode=new Map();
+    queueItems.forEach(item=>{
+      const code=String(item?.report_code||'').trim();
+      if(!code)return;
+      reportByCode.set(code,{
+        code,kind:item.kind||'other',description:item.description||'',status:item.status||'reported',
+        created_real:item.created_at||null,lat:item.latitude??null,lon:item.longitude??null,
+        photo_url:item.photo_url||null,is_demo:false,_from_priority_queue:true
+      });
+    });
+    (stateApi.reports||[]).filter(r=>{
+      if(!r||!r.code)return false;
+      const flag=r.is_demo;
+      return !(flag===true||flag===1||String(flag).toLowerCase()==='true'||String(flag)==='1');
+    }).forEach(r=>{
+      const existing=reportByCode.get(r.code);
+      reportByCode.set(r.code,existing?{...existing,...r}:r);
+    });
+    const reports=Array.from(reportByCode.values());
+    if(!reports.some(r=>r.code===stateApi.selectedComplaintCode)){
+      stateApi.selectedComplaintCode=queueItems[0]?.report_code||reports[0]?.code||null;
+      stateApi.selectedComplaintAnalysis=null;
+    }
     const selected=reports.find(r=>r.code===stateApi.selectedComplaintCode)||null;
     const analysis=stateApi.selectedComplaintAnalysis;
     const sources=['open_burning','construction_dust','road_dust','traffic_exhaust','industrial_emissions','regional_inflow','other','unknown'];
-    const queue=stateApi.priorityQueue||{items:[],status:'not_loaded'};
-    const queueItems=Array.isArray(queue.items)?queue.items:[];
     const levelColor={critical:'#991B1B',high:'#B45309',medium:'#1D4ED8',low:'#047857'};
     const priorityRows=queueItems.map(item=>`<button type="button" data-priority-report="${escapeHtml(item.report_code||'')}" class="w-full text-left rounded-xl border p-3 space-y-1 hover:shadow-sm" style="border-color:var(--border-subtle);background:var(--bg-card-solid)"><div class="flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-extrabold">#${Number(item.priority_rank||0)} · ${escapeHtml(item.report_code||'Report')}</span><span class="rounded-full px-2 py-1 text-[10px] font-extrabold text-white" style="background:${levelColor[item.priority_level]||'#475569'}">${escapeHtml(String(item.priority_label||item.priority_level||'UNRANKED').toUpperCase())} · ${Number(item.priority_score||0)}/100</span></div><p class="text-xs">${escapeHtml(item.kind||'other').replaceAll('_',' ')} · ${escapeHtml(item.description||'')}</p><p class="text-[10px]" style="color:var(--text-muted)">${escapeHtml((item.priority_reasons||[]).slice(0,3).join(' · '))}</p>${item.cpcb_context?`<p class="text-[10px]" style="color:var(--text-muted)">CPCB ${escapeHtml(String(item.cpcb_context.aqi))} · ${escapeHtml(item.cpcb_context.station||'Station')} · ${escapeHtml(String(item.cpcb_context.distance_km??'—'))} km</p>`:''}</button>`).join('');
     const visual=analysis?.visual_prediction||analysis?.image_analysis?.top_suggestion||null;
@@ -5026,11 +5064,26 @@ out geom qt;`;
 
   function renderExtraHistory(container){
     const w=stateApi.windHistory;
-    const card=(name,obj,fields)=>`<div class="aeris-card rounded-2xl p-4 space-y-2"><h4 class="text-sm font-extrabold">${name}</h4>${obj?`<p class="text-xs font-bold">${escapeHtml(obj.note||obj.status||'History status')}</p><div class="grid grid-cols-2 gap-2">${fields.map(([label,key])=>`<div class="rounded-lg p-2" style="background:var(--bg-muted)"><div class="text-[10px]">${label}</div><div class="font-mono-tech text-sm font-bold">${obj[key]??'—'}</div></div>`).join('')}</div><p class="text-[10px]" style="color:var(--text-muted)">${escapeHtml(obj.first_hour_utc||obj.first_retrieved_at_utc||'')} → ${escapeHtml(obj.last_hour_utc||obj.last_retrieved_at_utc||'')}</p>`:'<p class="text-xs" style="color:var(--text-muted)">History summary not loaded yet.</p>'}</div>`;
-    container.innerHTML=customCard('Wind Forecast Historical Archive','Open-Meteo forecast vintages are archived for time-aligned research. They are not ground-station observations and are not automatically AAI training features.',`<div class="flex flex-wrap gap-2"><button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="loadFusionHistory()">Load last 30 days</button><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="loadFusionHistory(90)">Load last 90 days</button></div><div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${card('Open-Meteo forecast vintages',w,[['Rows','forecast_vintage_rows'],['Sites','sites'],['Minimum history met','minimum_history_met'],['Ready for fusion','ready_for_fusion_model']])}</div><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(w?.note||'Load the historical wind summary to review data coverage.')}</p>`);
+    const hasRows=Number(w?.forecast_vintage_rows||0)>0;
+    const stateLabel=w?.collection_status||'not checked';
+    const fields=[['Archived rows','forecast_vintage_rows'],['Dwarka pilot sites','sites'],['Minimum history met','minimum_history_met'],['Ready for fusion model','ready_for_fusion_model']];
+    const metrics=w?`<div class="grid grid-cols-2 gap-2">${fields.map(([label,key])=>`<div class="rounded-lg p-3" style="background:var(--bg-muted)"><div class="text-[10px]">${label}</div><div class="font-mono-tech text-sm font-bold">${w[key]??'—'}</div></div>`).join('')}</div>`:'<p class="text-xs" style="color:var(--text-muted)">Archive status has not been checked yet.</p>';
+    const statusMessage=w?.collection_message||stateApi.dataErrors.wind_history||w?.note||'Checking the archive status…';
+    const collectionError=w?.last_collection_error?`<p class="text-xs font-bold" style="color:#b91c1c">Latest collection error: ${escapeHtml(w.last_collection_error)}</p>`:'';
+    container.innerHTML=customCard('Dwarka Wind Forecast Archive','Open-Meteo weather forecasts are archived from now onward for time-aligned research. They are model estimates, not anemometer observations and are not currently used by AAI V1.',`<div class="aeris-card rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm">Archive collection status</strong><span class="text-[10px] rounded-full border px-2 py-1" style="border-color:var(--border-subtle)">${escapeHtml(stateLabel)}</span></div><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(statusMessage)}</p>${collectionError}<p class="text-[10px]" style="color:var(--text-muted)">Last attempt: ${escapeHtml(w?.last_collection_attempt_utc||'not recorded')} · Last success: ${escapeHtml(w?.last_collection_success_utc||'not recorded')}</p><div class="flex flex-wrap gap-2"><button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="captureWindVintage()">Capture current forecast</button><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="loadFusionHistory(30)">Refresh 30-day summary</button><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="loadFusionHistory(90)">Refresh 90-day summary</button></div></div><div class="aeris-card rounded-2xl p-4 space-y-3"><h4 class="text-sm font-extrabold">Open-Meteo forecast vintages</h4>${metrics}<p class="text-xs" style="color:var(--text-muted)">${hasRows?'Archived Dwarka forecast snapshots are available for the selected period.':'No forecast snapshots are archived for the selected period yet. Capture now to begin; the provider cannot recreate historical forecast issues from the past.'}</p><p class="text-[10px]" style="color:var(--text-muted)">Fusion readiness remains false until enough issue-time-matched weather and pollutant records exist and later-date validation succeeds.</p></div>`);
+    if(!w) loadFusionHistory(30);
   }
-  async function loadFusionHistory(days=30){try{stateApi.windHistory=await api(`/api/regional/wind/history?days=${days}`);renderWorkspace();}catch(e){showToast(e.message,'danger');}}
-  window.loadFusionHistory=loadFusionHistory;
+  async function loadFusionHistory(days=30){try{stateApi.windHistory=await api(`/api/regional/wind/history?days=${days}`);renderWorkspace();}catch(e){stateApi.dataErrors.wind_history=e.message;showToast('Wind archive status failed: '+e.message,'danger');renderWorkspace();}}
+  async function captureWindVintage(){
+    const btn=document.querySelector('[onclick="captureWindVintage()"]');
+    if(btn){btn.disabled=true;btn.textContent='Capturing…';}
+    try{const result=await api('/api/regional/wind/history/capture',{method:'POST'});stateApi.windHistory=result.history||await api('/api/regional/wind/history?days=30');
+      if(result.status==='saved'){showToast(result.message||'Dwarka forecast vintage archived.','success');delete stateApi.dataErrors.wind_history;}
+      else{stateApi.dataErrors.wind_history=result.message||'Forecast capture did not complete.';showToast(stateApi.dataErrors.wind_history,'danger');}
+    }catch(e){stateApi.dataErrors.wind_history=e.message;showToast('Forecast capture failed: '+e.message,'danger');}
+    finally{renderWorkspace();}
+  }
+  window.loadFusionHistory=loadFusionHistory;window.captureWindVintage=captureWindVintage;
 
   async function renderExtraSatellite(container) {
     const fires=stateApi.air?.satellite_fire_detections||{};
@@ -5039,9 +5092,18 @@ out geom qt;`;
   async function loadSentinelSamples(){const box=$('vcSentinelSamples');if(box)box.textContent='Requesting Sentinel-5P samples…';try{stateApi.sentinel=await api('/api/regional/sentinel5p?days=14');if(box)box.innerHTML=`<div class="mt-2">${prettyData(stateApi.sentinel)}</div>`;}catch(e){if(box)box.textContent=e.message;showToast(e.message,'danger');}}
   window.loadSentinelSamples=loadSentinelSamples;
 
+  async function refreshDwarkaModelStatus(){
+    if(stateApi.dwarkaStatusLoading)return;
+    stateApi.dwarkaStatusLoading=true;
+    try{stateApi.dwarka=await api('/api/dwarka-model/status');delete stateApi.dataErrors.dwarka;}
+    catch(e){stateApi.dataErrors.dwarka=e.message;showToast('Dwarka model status failed: '+e.message,'danger');}
+    finally{stateApi.dwarkaStatusLoading=false;renderWorkspace();}
+  }
+  window.refreshDwarkaModelStatus=refreshDwarkaModelStatus;
+
   function renderExtraBenchmark(container) {
     const d=stateApi.dwarka||{};
-    container.innerHTML=customCard('NSIT Dwarka V2.1 Historical Benchmark','This is a single-station NSIT Dwarka benchmark, not the adaptive Dwarka pilot model. It should not be substituted for AAI V1 or CAMS.',`<div class="aeris-card rounded-2xl p-5 space-y-3"><div class="text-xs" style="color:var(--text-muted)">Status: <strong>${escapeHtml(d.status||'not loaded')}</strong></div><div class="mt-2">${window.VCModelUI ? VCModelUI.dwarkaStatus(d) : prettyData(d)}</div><form id="vcDwarkaForm" class="space-y-3"><label class="block text-xs font-bold">Upload the NSIT Dwarka CPCB CSV (site_115)</label><input type="file" name="csv" accept=".csv,text/csv" required class="block w-full text-xs"/><button type="submit" class="btn-primary rounded-xl px-4 py-2.5 text-xs font-bold">Run benchmark forecast</button></form><div id="vcDwarkaResult" class="text-xs" style="color:var(--text-muted)"></div></div>`);
+    container.innerHTML=customCard('Dwarka Historical CPCB Model','Historical NSIT station model trained on 2024–2025 CPCB data. It is separate from the live adaptive AAI V1 model and is not a placeholder demo.',`<div class="aeris-card rounded-2xl p-5 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2 text-xs" style="color:var(--text-muted)">Status: <strong>${escapeHtml(d.status||'status not fetched')}</strong><button type="button" class="rounded-lg border px-3 py-1.5 font-bold" style="border-color:var(--border-subtle)" onclick="refreshDwarkaModelStatus()">Refresh status</button></div><p class="text-xs" style="color:var(--text-muted)">${escapeHtml(d.message||stateApi.dataErrors.dwarka||'Model status has not been fetched. Use Refresh status or Refresh all feeds.')}</p><div class="mt-2">${window.VCModelUI ? VCModelUI.dwarkaStatus(d) : prettyData(d)}</div><form id="vcDwarkaForm" class="space-y-3"><label class="block text-xs font-bold">Upload the NSIT Dwarka CPCB CSV (site_115)</label><input type="file" name="csv" accept=".csv,text/csv" required class="block w-full text-xs"/><button type="submit" class="btn-primary rounded-xl px-4 py-2.5 text-xs font-bold">Run benchmark forecast</button></form><div id="vcDwarkaResult" class="text-xs" style="color:var(--text-muted)"></div></div>`);
     const form=$('vcDwarkaForm'); if(form) form.onsubmit=async e=>{e.preventDefault();const file=form.csv.files[0];if(!file)return;const box=$('vcDwarkaResult');const btn=form.querySelector('button[type=submit]');if(btn)btn.disabled=true;
       const bar=(p,txt)=>{box.innerHTML=`<div class="space-y-1"><div class="flex justify-between font-bold"><span>${txt}</span><span>${p==null?'':p+'%'}</span></div><div class="vc-bar ${p==null?'ind':''}"><span style="width:${p==null?35:p}%"></span></div></div>`;};
       bar(0,'Uploading CSV…');
@@ -5055,16 +5117,17 @@ out geom qt;`;
         box.innerHTML=`<div class="mt-2">${window.VCModelUI?VCModelUI.dwarkaResult(result):prettyData(result)}</div>`;}
       catch(err){box.innerHTML=`<div class="rounded-xl p-3 text-xs font-bold" style="background:rgba(239,68,68,.15);color:#ef4444">Could not run the benchmark: ${escapeHtml(err.message)}</div>`;}
       finally{if(btn)btn.disabled=false;}};
+    if(!stateApi.dwarka && !stateApi.dwarkaStatusLoading && !stateApi.dataErrors.dwarka) refreshDwarkaModelStatus();
   }
 
   function renderExtraHealth(container) {
     const air=stateApi.air||{}; const cams=air.cams_global||{}; const ground=air.ground_stations||{}; const firms=air.satellite_fire_detections||{};
     const cpcb=air.cpcb_aqi||{status:'not_loaded',message:'CPCB feed not loaded.'};
-    const rows=[['CPCB National AQI',cpcb],['CAMS Global',cams],['OpenAQ ground stations',ground],['NASA FIRMS',firms],['Sentinel-5P',air.sentinel5p],['Wind / weather',stateApi.wind],['Adaptive Airshed AI',stateApi.aai],['Dwarka benchmark',stateApi.dwarka]];
+    const rows=[['CPCB National AQI',cpcb],['CAMS Global',cams],['OpenAQ ground stations',ground],['NASA FIRMS',firms],['Sentinel-5P',air.sentinel5p],['Wind / weather',stateApi.wind],['Adaptive Airshed AI',stateApi.aai],['Dwarka historical CPCB model',stateApi.dwarka]];
     const providers=stateApi.notifyProviders||{};
     const sb=stateApi.supabaseStatus||{status:'not_checked',message:'Supabase status has not been checked.'};
     const sbStatus=sb.reachable?'Reachable':'Not reachable';
-    container.innerHTML=customCard('VayuCommand Feed, Supabase & Model Health','Each connector reports its own status. CPCB station AQI is distinct from modelled or third-party AQI. Supabase write sync requires a server-only secret key.',`<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${rows.map(([name,obj])=>sourceStateCard(name,obj)).join('')}</div><div class="aeris-card rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-extrabold">Supabase connection & sync</h4><span class="text-[10px] rounded-full border px-2 py-1" style="border-color:var(--border-subtle)">${escapeHtml(sb.status||'not_checked')}</span></div><p class="text-xs">${escapeHtml(sb.message||'No Supabase status returned.')}</p><div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs"><div class="rounded-lg p-2" style="background:var(--bg-muted)">Network reachable<br><strong>${sb.reachable?'Yes':'No'}</strong></div><div class="rounded-lg p-2" style="background:var(--bg-muted)">Publishable key<br><strong>${sb.publishable_key_configured?'Set':'Missing'}</strong></div><div class="rounded-lg p-2" style="background:var(--bg-muted)">Server secret<br><strong>${sb.server_secret_configured?'Set':'Missing'}</strong></div><div class="rounded-lg p-2" style="background:var(--bg-muted)">Sync enabled<br><strong>${sb.sync_enabled?'Yes':'No'}</strong></div></div><p class="text-[10px]" style="color:var(--text-muted)">Last sync: ${escapeHtml(sb.last_sync?.finished_at_utc||'Never')} · status ${escapeHtml(sb.last_sync?.status||'not run')} · reports ${Number(sb.last_sync?.reports_synced||0)} · events ${Number(sb.last_sync?.events_synced||0)} · assessments ${Number(sb.last_sync?.assessments_synced||0)} · verified labels ${Number(sb.last_sync?.labels_synced||0)} · photos ${Number(sb.last_sync?.photos_synced||0)}</p><div class="flex flex-wrap gap-2"><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshSupabaseStatus()">Check connection</button><button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="syncSupabaseNow()" ${stateApi.user?.role==='admin'&&sb.write_sync_ready?'':'disabled'}>Sync now (admin)</button></div><p class="text-[10px]" style="color:var(--text-muted)">A connected URL/publishable key alone does not enable writes. Set SUPABASE_SECRET_KEY and SUPABASE_SYNC_ENABLED=true in the server .env after applying the migration.</p></div><div class="aeris-card rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-extrabold">Notification provider readiness</h4><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshNotificationStatus()">Refresh provider status</button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${Object.entries(providers).map(([key,p])=>`<div class="rounded-lg p-3" style="background:var(--bg-muted)"><div class="text-xs font-bold">${escapeHtml(p.provider||key)}</div><div class="text-[10px]">${p.configured?'Configured':'Not configured'} · ${escapeHtml(key)}</div><div class="text-[10px]" style="color:var(--text-muted)">${escapeHtml((p.env||[]).join(', ')||'No provider key required')}</div></div>`).join('')||'<p class="text-xs">Provider status not loaded.</p>'}</div><div><h5 class="text-xs font-bold">Recent notifications</h5><div class="space-y-1 mt-2">${(stateApi.notifications||[]).slice(0,8).map(n=>`<div class="rounded-lg p-2 text-[11px]" style="background:var(--bg-muted)"><strong>${escapeHtml(n.subject||n.channel)}</strong> · ${escapeHtml(n.status||'status unavailable')}<p>${escapeHtml(n.detail||n.body||'')}</p></div>`).join('')||'<p class="text-[10px]" style="color:var(--text-muted)">No notifications recorded.</p>'}</div></div></div>${Object.keys(stateApi.dataErrors||{}).length?`<div class="aeris-card rounded-2xl p-4 space-y-2"><strong class="text-sm">Unavailable feeds / API errors</strong>${Object.entries(stateApi.dataErrors).map(([k,v])=>`<p class="text-xs">${escapeHtml(k)}: ${escapeHtml(v)}</p>`).join('')}</div>`:''}<div class="aeris-card rounded-2xl p-4 space-y-2"><h4 class="text-sm font-extrabold">AERIS API session</h4><p class="text-xs" style="color:var(--text-muted)">Signed in: ${escapeHtml(stateApi.user?.full_name||stateApi.user?.username||'unknown')} · role ${escapeHtml(stateApi.user?.role||'unknown')}</p><p class="text-xs" style="color:var(--text-muted)">Data refresh: ${escapeHtml(stateApi.lastLoadedAt||'not yet loaded')}</p><button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="refreshAll({force:true})">Refresh all available feeds</button></div>`);
+    container.innerHTML=customCard('VayuCommand Feed, Supabase & Model Health','Each connector reports its own status. CPCB station AQI is distinct from modelled or third-party AQI. Supabase write sync requires a server-only secret key.',`<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${rows.map(([name,obj])=>sourceStateCard(name,obj,name==='Dwarka historical CPCB model'?stateApi.dataErrors.dwarka:'')).join('')}</div><div class="aeris-card rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-extrabold">Supabase connection & sync</h4><span class="text-[10px] rounded-full border px-2 py-1" style="border-color:var(--border-subtle)">${escapeHtml(sb.status||'not_checked')}</span></div><p class="text-xs">${escapeHtml(sb.message||'No Supabase status returned.')}</p><div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs"><div class="rounded-lg p-2" style="background:var(--bg-muted)">Network reachable<br><strong>${sb.reachable?'Yes':'No'}</strong></div><div class="rounded-lg p-2" style="background:var(--bg-muted)">Publishable key<br><strong>${sb.publishable_key_configured?'Set':'Missing'}</strong></div><div class="rounded-lg p-2" style="background:var(--bg-muted)">Server secret<br><strong>${sb.server_secret_configured?'Set':'Missing'}</strong></div><div class="rounded-lg p-2" style="background:var(--bg-muted)">Sync enabled<br><strong>${sb.sync_enabled?'Yes':'No'}</strong></div></div><p class="text-[10px]" style="color:var(--text-muted)">Last sync: ${escapeHtml(sb.last_sync?.finished_at_utc||'Never')} · status ${escapeHtml(sb.last_sync?.status||'not run')} · reports ${Number(sb.last_sync?.reports_synced||0)} · events ${Number(sb.last_sync?.events_synced||0)} · assessments ${Number(sb.last_sync?.assessments_synced||0)} · verified labels ${Number(sb.last_sync?.labels_synced||0)} · photos ${Number(sb.last_sync?.photos_synced||0)}</p><div class="flex flex-wrap gap-2"><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshSupabaseStatus()">Check connection</button><button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="syncSupabaseNow()" ${stateApi.user?.role==='admin'&&sb.write_sync_ready?'':'disabled'}>Sync now (admin)</button></div><p class="text-[10px]" style="color:var(--text-muted)">A connected URL/publishable key alone does not enable writes. Set SUPABASE_SECRET_KEY and SUPABASE_SYNC_ENABLED=true in the server .env after applying the migration.</p></div><div class="aeris-card rounded-2xl p-4 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><h4 class="text-sm font-extrabold">Notification provider readiness</h4><button class="rounded-xl border px-3 py-2 text-xs font-bold" style="border-color:var(--border-subtle)" onclick="refreshNotificationStatus()">Refresh provider status</button></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${Object.entries(providers).map(([key,p])=>`<div class="rounded-lg p-3" style="background:var(--bg-muted)"><div class="text-xs font-bold">${escapeHtml(p.provider||key)}</div><div class="text-[10px]">${p.configured?'Configured':'Not configured'} · ${escapeHtml(key)}${key==='whatsapp'?(p.connected===true?' · WATI API authenticated':p.connected===false?' · WATI API unavailable':''):''}</div><div class="text-[10px]" style="color:var(--text-muted)">${escapeHtml(p.detail||'')}</div><div class="text-[10px]" style="color:var(--text-muted)">${escapeHtml((p.env||[]).join(', ')||'No provider key required')}</div></div>`).join('')||'<p class="text-xs">Provider status not loaded.</p>'}</div><div><h5 class="text-xs font-bold">Recent notifications</h5><div class="space-y-1 mt-2">${(stateApi.notifications||[]).slice(0,8).map(n=>`<div class="rounded-lg p-2 text-[11px]" style="background:var(--bg-muted)"><strong>${escapeHtml(n.subject||n.channel)}</strong> · ${escapeHtml(n.status||'status unavailable')}<p>${escapeHtml(n.detail||n.body||'')}</p></div>`).join('')||'<p class="text-[10px]" style="color:var(--text-muted)">No notifications recorded.</p>'}</div></div></div>${Object.keys(stateApi.dataErrors||{}).length?`<div class="aeris-card rounded-2xl p-4 space-y-2"><strong class="text-sm">Unavailable feeds / API errors</strong>${Object.entries(stateApi.dataErrors).map(([k,v])=>`<p class="text-xs">${escapeHtml(k)}: ${escapeHtml(v)}</p>`).join('')}</div>`:''}<div class="aeris-card rounded-2xl p-4 space-y-2"><h4 class="text-sm font-extrabold">AERIS API session</h4><p class="text-xs" style="color:var(--text-muted)">Signed in: ${escapeHtml(stateApi.user?.full_name||stateApi.user?.username||'unknown')} · role ${escapeHtml(stateApi.user?.role||'unknown')}</p><p class="text-xs" style="color:var(--text-muted)">Data refresh: ${escapeHtml(stateApi.lastLoadedAt||'not yet loaded')}</p><button class="btn-primary rounded-xl px-3 py-2 text-xs font-bold" onclick="refreshAll({force:true})">Refresh all available feeds</button></div>`);
     if(!stateApi.notifyProviders) refreshNotificationStatus(true);
   }
   async function refreshSupabaseStatus(){try{stateApi.supabaseStatus=await api('/api/supabase/status');renderWorkspace();}catch(e){stateApi.dataErrors.supabase=e.message;showToast('Supabase status check failed: '+e.message,'danger');renderWorkspace();}}
@@ -5088,6 +5151,82 @@ out geom qt;`;
   // Reliable delegated navigation for every AERIS sidebar. Avoid inline onclick
   // strings so tabs do not depend on inline-handler scope/CSP behaviour.
   const commanderWorkspace = $('mainWorkspace');
+
+  // Plain-language hover/focus definitions for technical air-quality and model terms.
+  const AERIS_TECH_DEFINITIONS = {
+    'PM2.5':'Fine particles with a diameter of 2.5 micrometres or less. These can travel deep into the lungs.',
+    'PM10':'Particles with a diameter of 10 micrometres or less. This includes dust and larger inhalable particles.',
+    'AQI':'Air Quality Index: a scale that communicates how polluted the air is and the related health concern.',
+    'CPCB':'Central Pollution Control Board, the Indian authority that publishes official National AQI station data.',
+    'CAMS':'Copernicus Atmosphere Monitoring Service. Its regional atmospheric model estimates pollution fields; it is not a ground monitor.',
+    'OpenAQ':'An open platform that provides air-quality monitor and sensor data from contributing providers.',
+    'WAQI':'World Air Quality Index. A third-party AQI feed; its scale and station source are shown separately from CPCB.',
+    'AAI':'Adaptive Airshed Intelligence: the local VayuCommand model that learns from eligible Dwarka pollutant history.',
+    'Open-Meteo':'A weather-data service. Its wind values are modelled weather data, not local anemometer measurements.',
+    'Sentinel-5P':'A satellite mission measuring atmospheric trace-gas and aerosol indicators. Its column data is not surface PM2.5 or AQI.',
+    'NASA FIRMS':'NASA Fire Information for Resource Management System. Satellite thermal-anomaly detections can suggest a heat source, not prove a fire or its cause.',
+    'FRP':'Fire Radiative Power: an estimate of the heat energy emitted by a detected fire pixel, usually reported in megawatts.',
+    'VIIRS':'Visible Infrared Imaging Radiometer Suite, a satellite sensor used to detect thermal anomalies and other Earth observations.',
+    'CAMS Global':'Regional atmospheric-model output from the Copernicus Atmosphere Monitoring Service; not a street-level observation.',
+    'OpenAQ ground stations':'Pollutant readings reported by contributing monitor locations. Freshness and timestamps matter.',
+    'Supabase':'A hosted database and backend service used here for optional data synchronisation.',
+    'WATI':'A WhatsApp Business messaging service used by VayuCommand to send configured alerts.',
+    'API':'Application Programming Interface: a defined way for one software service to request data or actions from another.',
+    'CSV':'Comma-separated values: a plain-text table file commonly used to exchange station measurements.',
+    'MAE':'Mean Absolute Error: the average absolute difference between model predictions and actual measurements. Lower is better.',
+    'RMSE':'Root Mean Squared Error: an error measure that penalises larger misses more strongly. Lower is better.',
+    'forecast vintage':'A saved snapshot of a forecast as it looked when it was issued. It is needed to evaluate forecasts fairly later.',
+    'issue time':'The time a forecast was generated or published.',
+    'valid time':'The time the forecast value is intended to describe.',
+    'out-of-time validation':'Testing a model on later dates than its training data to better imitate real future forecasting.',
+    'fusion model':'A model that combines time-aligned information from different sources, such as pollution and weather.',
+    'boundary layer':'The lowest part of the atmosphere, where surface heat, wind and turbulence affect pollutant mixing.',
+    'anemometer':'An instrument that measures wind speed and often wind direction.',
+    'µg/m³':'Micrograms per cubic metre, a unit used for pollutant concentration in air.',
+    'persistence baseline':'A simple comparison forecast that assumes the recent measured value will continue.',
+    'lag feature':'A past measurement, such as PM2.5 from one, six or 24 hours earlier, used as a model input.',
+    'rolling mean':'An average calculated over a moving time window, such as the previous six or 24 hours.',
+    'validation':'A held-out dataset used to check how well a model performs before it is approved for use.',
+    'horizon':'How far ahead a forecast predicts, for example +24, +48 or +72 hours.',
+    'CPCB National AQI':'The official Indian National Air Quality Index published from CPCB station measurements.',
+    'scikit-learn':'A Python machine-learning library. Saved model files may require the same version used during training.',
+    'UTC':'Coordinated Universal Time, the global time reference used for storing timestamps.',
+    'IST':'Indian Standard Time, UTC+5:30.'
+  };
+  const aerisTooltipTerms = Object.keys(AERIS_TECH_DEFINITIONS).sort((a,b)=>b.length-a.length);
+  const aerisTooltipPattern = new RegExp(aerisTooltipTerms.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gi');
+  function applyAerisTechnicalTooltips(rootNode){
+    if(!rootNode||!document.createTreeWalker)return;
+    const walker=document.createTreeWalker(rootNode,NodeFilter.SHOW_TEXT,{acceptNode(node){
+      const parent=node.parentElement;
+      if(!parent||!node.nodeValue||!node.nodeValue.trim()||parent.closest('[data-aeris-tech-tip],script,style,textarea,input,select,option,a,code,pre'))return NodeFilter.FILTER_REJECT;
+      aerisTooltipPattern.lastIndex=0;
+      return aerisTooltipPattern.test(node.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
+    }});
+    const textNodes=[];while(walker.nextNode())textNodes.push(walker.currentNode);
+    textNodes.forEach(node=>{
+      const source=node.nodeValue;const regex=new RegExp(aerisTooltipPattern.source,'gi');let match,last=0;const fragment=document.createDocumentFragment();
+      while((match=regex.exec(source))){
+        if(match.index>last)fragment.appendChild(document.createTextNode(source.slice(last,match.index)));
+        const label=match[0];const key=aerisTooltipTerms.find(t=>t.toLowerCase()===label.toLowerCase());
+        const tip=document.createElement('abbr');tip.className='aeris-tech-tooltip';tip.dataset.aerisTechTip='1';tip.title=AERIS_TECH_DEFINITIONS[key];tip.setAttribute('aria-label',label+': '+AERIS_TECH_DEFINITIONS[key]);tip.tabIndex=0;tip.textContent=label;fragment.appendChild(tip);last=regex.lastIndex;
+      }
+      if(last<source.length)fragment.appendChild(document.createTextNode(source.slice(last)));
+      if(last>0&&node.parentNode)node.parentNode.replaceChild(fragment,node);
+    });
+  }
+  if(commanderWorkspace){
+    applyAerisTechnicalTooltips(commanderWorkspace);
+    const tooltipObserver=new MutationObserver(records=>{
+      records.forEach(record=>record.addedNodes.forEach(node=>{
+        if(node.nodeType===Node.ELEMENT_NODE)applyAerisTechnicalTooltips(node);
+        else if(node.nodeType===Node.TEXT_NODE&&node.parentNode)applyAerisTechnicalTooltips(node.parentNode);
+      }));
+    });
+    tooltipObserver.observe(commanderWorkspace,{childList:true,subtree:true});
+  }
+  const tooltipStyle=document.createElement('style');tooltipStyle.textContent='.aeris-tech-tooltip{font:inherit;color:inherit;text-decoration:underline dotted;text-decoration-color:var(--accent);text-underline-offset:3px;cursor:help}.aeris-tech-tooltip:focus{outline:2px solid var(--primary);outline-offset:2px;border-radius:2px}';document.head.appendChild(tooltipStyle);
+
   if (commanderWorkspace && !commanderWorkspace.dataset.aerisSidebarBound) {
     commanderWorkspace.addEventListener('click', event => {
       const button = event.target && event.target.closest
@@ -5129,23 +5268,14 @@ out geom qt;`;
     if (window.lucide) window.lucide.createIcons();
   };
 
-  // Preserve all original non-demo citizen/inspector UI. Data/actions above are now API-backed.
+  // Preserve the citizen/inspector role UI; operational data and actions are API-backed.
   const originalRenderInspector = original.renderInspector;
   renderInspector = function (ws) {
     originalRenderInspector(ws);
-    ws.querySelectorAll('aside div').forEach(el=>{ if(el.textContent && /Demo Inspector|INS-SHD-04/.test(el.textContent)) el.textContent = `${stateApi.user?.full_name || stateApi.user?.username || 'Field Inspector'} · ${stateApi.user?.username || ''}`; });
-    const readOnly = stateApi.user?.access === 'read_only';
-    ws.querySelectorAll('button').forEach(btn=>{
-      if(btn.textContent.includes('Add Photo & Complete') && (readOnly || stateApi.user?.role!=='inspector')) {
-        btn.disabled=true;
-        if (readOnly) btn.title='Read-only public judge demo';
-      }
-      if (readOnly && /Mark On-Site|Submit & complete task|Accept task|Start task|Verify task/i.test(btn.textContent)) {
-        btn.disabled=true;
-        btn.title='Read-only public judge demo';
-      }
+    const body=ws;
+    body.querySelectorAll('button').forEach(btn=>{
+      if(btn.textContent.includes('Add Photo & Complete') && stateApi.user?.role!=='inspector') btn.disabled=true;
     });
-    if (readOnly) ws.querySelectorAll('input[type="checkbox"]').forEach(input=>{ input.disabled=true; });
   };
 
   // ---- AQI prediction strip shown at the top of EVERY role's window (commander, inspector, citizen) ----
@@ -5193,26 +5323,6 @@ out geom qt;`;
   const originalRenderWorkspace = original.renderWorkspace;
   renderWorkspace = function () {
     const result = originalRenderWorkspace();
-    const workspace = $('mainWorkspace');
-    if (workspace && stateApi.user?.access === 'read_only') {
-      const banner = document.createElement('div');
-      banner.dataset.publicDemoBanner = '1';
-      banner.className = 'rounded-xl border px-4 py-3 mb-4 text-xs font-bold';
-      banner.style.cssText = 'background:#ecfdf5;border-color:#86efac;color:#065f46';
-      banner.textContent = `PUBLIC JUDGE DEMO · READ ONLY · ${stateApi.user.full_name || 'AERIS Public View'}`;
-      workspace.prepend(banner);
-
-      if (stateApi.user.role === 'citizen') {
-        const reportForm = workspace.querySelector('form[onsubmit*="submitCitizenTicket"]');
-        if (reportForm) {
-          const notice = document.createElement('div');
-          notice.className = 'rounded-2xl border p-4 text-xs leading-relaxed';
-          notice.style.cssText = 'background:var(--bg-muted);border-color:var(--border-subtle);color:var(--text-muted)';
-          notice.textContent = 'Public read-only view: live neighbourhood air data and anonymised ticket summaries are available. Submitting a real complaint requires a verified resident account.';
-          reportForm.replaceWith(notice);
-        }
-      }
-    }
     paintAqiForecast(); loadAqiForecast(false);
     if (state.role === 'commander' && state.commanderTab === 'why') {
       const point = WARDS[state.selectedWardId];
@@ -5244,10 +5354,16 @@ out geom qt;`;
   submitCitizenTicket = async function (event) {
     event.preventDefault();
     const note=state.draft.note.trim(); if(note.length<5)return showToast('Please enter at least five characters.','danger');
+    const photo=state.draft.photo;
+    if(!photo || typeof photo!=='string' || !/^data:image\/(png|jpe?g|webp);base64,/i.test(photo)){
+      showToast('A site photo is required. Please attach a clear photo before submitting.','danger');
+      $('citizenReportPhotoInput')?.focus();
+      return;
+    }
     const button=$('reportSubmitBtn'); if(button){button.disabled=true;button.textContent='Requesting GPS…';}
     const pos=await getPosition();
     if(!pos){showToast('Location permission is required to submit a report. No ward centre will be used as a replacement.','danger');if(button){button.disabled=false;button.textContent='Submit Report';}return;}
-    const photo=state.draft.photo, category=state.citizenReportCategory;
+    const category=state.citizenReportCategory;
     const ok=await act(async()=>{const code=await Store.createReport({category,note,photo,pos,wardId:state.selectedWardId});showToast(`Report ${code} submitted to VayuCommand.`);});
     if(ok){state.draft={note:'',photo:null};renderWorkspace();}
   };
@@ -5258,115 +5374,42 @@ out geom qt;`;
     state.chainCheck = await verifyChain(AUDIT_LEDGER);
     renderWorkspace();
   };
-  broadcastToResidents = function () {
-    const w=WARDS[state.selectedWardId]; if(!w)return;
-    act(()=>Store.log('ALERT_DRAFTED',`AERIS advisory drafted for ${w.name}: PM2.5 ${w.pm25==null?'not available':w.pm25+' ug/m3'}; source ${w.pm25Source||'not available'}. Not sent.`),'Alert draft logged. No message was sent.');
+  broadcastToResidents = async function () {
+    const w=WARDS[state.selectedWardId]; if(!w)return showToast('Select a Dwarka reference point first.','danger');
+    const pm = w.pm25 == null ? 'not available' : `${num(w.pm25,1)} µg/m³`;
+    const source = w.pm25Source || 'source not available';
+    const subject = `VayuCommand air-quality alert · ${w.name}`;
+    const body = `${alertText(w)}\n\nPM2.5 concentration: ${pm}.\nData source: ${source}.\n\nThis is an advisory, not an emergency-service message. Follow official local instructions.`;
+    if (!window.confirm(`Send this alert to the opted-in WhatsApp recipients configured in WATI?\n\n${subject}`)) return;
+    const button = document.querySelector('[onclick="broadcastToResidents()"]');
+    if (button) { button.disabled = true; button.textContent = 'Sending alert…'; }
+    try {
+      const result = await api('/api/notify/commander-alert', { method:'POST', body:{subject, body} });
+      const whatsapp = result.whatsapp_delivery || {};
+      if (whatsapp.status === 'accepted') {
+        showToast(`WATI accepted the alert for ${whatsapp.accepted}/${whatsapp.recipient_count} recipient(s). Check final delivery status in WATI logs.`, 'success');
+      } else if (whatsapp.status === 'partial') {
+        showToast(`WhatsApp alert partially accepted: ${whatsapp.accepted}/${whatsapp.recipient_count}. ${whatsapp.detail || ''}`, 'danger');
+      } else if (whatsapp.status === 'unknown') {
+        showToast(`WhatsApp outcome is unknown. Do not resend until you check WATI logs/history. ${whatsapp.detail || ''}`, 'danger');
+      } else if (whatsapp.status === 'not_configured') {
+        showToast(`No WhatsApp message sent. Configure WATI_API_BASE_URL, WATI_API_KEY and WATI_RECIPIENTS in the server .env.`, 'danger');
+      } else {
+        showToast(`WhatsApp alert failed. ${whatsapp.detail || result.detail || 'Check WATI API credentials, recipient permissions and messaging-window/template setup.'}`, 'danger');
+      }
+      await refreshNotificationStatus(false);
+    } catch (error) {
+      showToast(error.message || 'Alert could not be sent. No success was reported.', 'danger');
+    } finally {
+      if (button) { button.disabled = false; button.textContent = 'Send Alert to Residents'; }
+    }
   };
 
   // Refresh badge and data-store hooks from the existing AERIS boot handler.
-  async function refreshComplaintOperations(render = true) {
-    if (!token() || !stateApi.user || !['admin','officer','inspector'].includes(stateApi.user.role) || stateApi.complaintRefreshBusy) return false;
-    stateApi.complaintRefreshBusy = true;
-    try {
-      const role = stateApi.user.role;
-      const taskPath = '/api/tasks' + (role === 'inspector' ? '?assignee=' + encodeURIComponent(stateApi.user.username) : '');
-      const [reports, tasks] = await Promise.all([api('/api/reports'), api(taskPath)]);
-      mapReports(reports);
-      mapTasks(tasks);
-      stateApi.reports = reports;
-      stateApi.tasks = tasks;
-      // Priority context is useful but optional: a CPCB/provider outage must never
-      // prevent the core complaint and field-task lists from refreshing.
-      if (role === 'admin' || role === 'officer') {
-        api('/api/reports/priority-queue').then(queue => { stateApi.priorityQueue = queue; })
-          .catch(error => console.warn('Complaint priority refresh unavailable:', error.message));
-      }
-      if (render && state.role) renderIfSafe();
-      return true;
-    } finally { stateApi.complaintRefreshBusy = false; }
-  }
-
-  function handleComplaintRealtimePayload(payload) {
-    if (!payload || (payload.type !== 'resident_report_submitted' && payload.type !== 'report_dispatch_updated')) return;
-    refreshComplaintOperations(true).then(() => {
-      if (stateApi.user?.role === 'admin' || stateApi.user?.role === 'officer') {
-        showToast(`New resident complaint ${payload.report_code || ''} received${payload.assigned_to ? ` · assigned to ${payload.assigned_to}` : ''}.`);
-      } else if (payload.assigned_to === stateApi.user?.username) {
-        showToast(`New field task TASK-${payload.task_id} assigned to you.`);
-      }
-    }).catch(error => console.warn('Live complaint refresh failed:', error.message));
-  }
-
-  async function runComplaintStream(controller) {
-    const decoder = new TextDecoder();
-    while (!controller.signal.aborted && token() && stateApi.user && ['admin','officer','inspector'].includes(stateApi.user.role)) {
-      try {
-        const response = await fetch('/api/notify/stream', {
-          method:'GET', headers:authHeaders({'Accept':'text/event-stream'}),
-          cache:'no-store', signal:controller.signal
-        });
-        if (!response.ok || !response.body) throw new Error(`Live notification stream HTTP ${response.status}`);
-        const reader = response.body.getReader();
-        let buffer = '';
-        while (!controller.signal.aborted) {
-          const part = await reader.read();
-          if (part.done) break;
-          buffer += decoder.decode(part.value, {stream:true});
-          const frames = buffer.split(/\r?\n\r?\n/);
-          buffer = frames.pop() || '';
-          for (const frame of frames) {
-            const dataLine = frame.split(/\r?\n/).find(line => line.startsWith('data:'));
-            if (!dataLine) continue;
-            try { handleComplaintRealtimePayload(JSON.parse(dataLine.slice(5).trim())); }
-            catch (error) { console.warn('Ignored malformed complaint event:', error.message); }
-          }
-        }
-      } catch (error) {
-        if (controller.signal.aborted) break;
-        await new Promise(resolve => setTimeout(resolve, 1500));
-      }
-    }
-    if (stateApi.complaintStreamController === controller) {
-      stateApi.complaintStreamController = null;
-      stateApi.complaintStreamActive = false;
-    }
-  }
-
-  function stopComplaintRealtime() {
-    if (stateApi.complaintStreamController) {
-      stateApi.complaintStreamController.abort();
-      stateApi.complaintStreamController = null;
-    }
-    stateApi.complaintStreamActive = false;
-    if (stateApi.complaintPollTimer) {
-      clearInterval(stateApi.complaintPollTimer);
-      stateApi.complaintPollTimer = null;
-    }
-  }
-
-  function startComplaintRealtime() {
-    if (!token() || !stateApi.user || stateApi.user.access === 'read_only' ||
-        !['admin','officer','inspector'].includes(stateApi.user.role)) return;
-    if (!stateApi.complaintStreamActive && typeof fetch !== 'undefined' && typeof AbortController !== 'undefined') {
-      const controller = new AbortController();
-      stateApi.complaintStreamController = controller;
-      stateApi.complaintStreamActive = true;
-      runComplaintStream(controller);
-    }
-    if (!stateApi.complaintPollTimer) {
-      stateApi.complaintPollTimer = setInterval(() => {
-        if (!token() || !stateApi.user) { stopComplaintRealtime(); return; }
-        refreshComplaintOperations(true).catch(error => console.warn('Complaint fallback refresh failed:', error.message));
-      }, 10000);
-    }
-  }
-
   startSync = function () {
+    if (stateApi.refreshTimer) return;
     updateBadge();
-    if (!stateApi.refreshTimer) {
-      stateApi.refreshTimer=setInterval(()=>{ if(token() && stateApi.user) refreshAll({render:true}); else stopComplaintRealtime(); },60000);
-    }
-    startComplaintRealtime();
+    stateApi.refreshTimer=setInterval(()=>{ if(token() && stateApi.user) refreshAll({render:true}); },60000);
   };
   syncOpenMeteoLive = function (notify) { if (token() && stateApi.user) return refreshAll({force:!!notify,render:true}); return Promise.resolve(false); };
   refreshData = function () { return refreshAll({render:true}); };
@@ -5374,44 +5417,13 @@ out geom qt;`;
   updateModeBadge = updateBadge;
   applyData = function () { /* Data is applied from VayuCommand API responses in refreshAll(). */ };
 
-  // AERIS top workspaces: keep the intentionally simulated NCR Demo separate, but move
-  // Live Intelligence into the Commander Ward navigation above. No standalone Live tab.
-  const tabCss = `
-    #vcTabs{display:none}#vcTabs.on{display:block}.vc-tabs-inner{max-width:80rem;margin:0 auto;padding:14px 16px 0;display:flex;gap:8px;flex-wrap:wrap}
-    @media(min-width:640px){.vc-tabs-inner{padding-left:24px;padding-right:24px}}
-    .vc-tab{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:14px;font:800 12px/1 inherit;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-muted);cursor:pointer;box-shadow:var(--shadow-card)}
-    .vc-tab.on{background:var(--primary);border-color:var(--primary);color:#fff}.vc-tab .vc-dot{width:7px;height:7px;border-radius:999px;background:var(--accent)}
-    #vcPanel{display:none;max-width:96rem;width:100%;margin:0 auto;padding:16px 16px 24px}#vcPanel.on{display:block}
-    #vcPanel iframe{display:none;width:100%;height:calc(100vh - 150px);min-height:650px;border:1px solid var(--border-subtle);border-radius:20px;background:var(--bg-card);box-shadow:var(--shadow-card)}#vcPanel iframe.on{display:block}
-    #vcPanel .vc-msg{padding:40px 20px;text-align:center;color:var(--text-muted);font-weight:700}
-  `;
-  const st=document.createElement('style'); st.id='vc-bridge-style'; st.textContent=tabCss; document.head.appendChild(st);
-  const frameEls={}; let topTab='aeris'; let activeRole=null;
-  function buildOuterShell(){
-    if($('vcTabs'))return;
-    const main=$('mainWorkspace'); if(!main||!main.parentNode)return;
-    const tabs=document.createElement('nav');tabs.id='vcTabs';tabs.innerHTML='<div class="vc-tabs-inner" id="vcTabsInner"></div>';main.parentNode.insertBefore(tabs,main);
-    const panel=document.createElement('section');panel.id='vcPanel';main.parentNode.insertBefore(panel,main.nextSibling);
-  }
-  function renderOuterTabs(){
-    const box=$('vcTabsInner');if(!box)return;
-    const items=[['aeris','AERIS Ward Action'],['demo','NCR Demo Command Centre']];
-    box.innerHTML=items.map(([id,label])=>`<button type="button" class="vc-tab ${topTab===id?'on':''}" data-vctab="${id}">${id==='demo'?'<span class="vc-dot"></span>':''}${label}</button>`).join('');
-    box.querySelectorAll('[data-vctab]').forEach(btn=>btn.addEventListener('click',()=>selectOuterTab(btn.dataset.vctab)));
-  }
-  function clearOuterFrames(){Object.keys(frameEls).forEach(k=>{frameEls[k].remove();delete frameEls[k];});const p=$('vcPanel');if(p)p.innerHTML='';}
-  async function selectOuterTab(id){
-    const main=$('mainWorkspace'),panel=$('vcPanel');if(!main||!panel)return;topTab=id;renderOuterTabs();
-    if(id==='aeris'){panel.classList.remove('on');main.style.display='';window.dispatchEvent(new Event('resize'));return;}
-    main.style.display='none';panel.classList.add('on');
-    if(!frameEls.demo){const frame=document.createElement('iframe');frame.title='NCR Demo Command Centre';frame.src='/demo?embed=1';frame.loading='eager';panel.appendChild(frame);frameEls.demo=frame;}
-    Object.entries(frameEls).forEach(([k,f])=>f.classList.toggle('on',k===id));
-  }
-  function onRoleReady(role){buildOuterShell();activeRole=role;topTab='aeris';$('vcTabs')?.classList.add('on');renderOuterTabs();startComplaintRealtime();refreshComplaintOperations(false).catch(error=>console.warn('Initial complaint refresh unavailable:',error.message));}
-  function leaveOuter(){ $('vcTabs')?.classList.remove('on');$('vcPanel')?.classList.remove('on');if($('mainWorkspace'))$('mainWorkspace').style.display='';clearOuterFrames();topTab='aeris';activeRole=null; }
+  // AERIS Dwarka is the sole operational front door.
+  let activeRole=null;
+  function onRoleReady(role){activeRole=role;}
+  function leaveOuter(){activeRole=null;}
 
   // Wrap original role navigation; authenticate and populate live data before the original AERIS
-  // renderer is invoked, so its original feature screens never render placeholder demo data.
+  // renderer is invoked, so its original feature screens use API-backed operational data.
   window.enterRole = async function (role) {
     const user=await ensureUser(role); if(!user)return;
     stateApi.user=user;
@@ -5431,24 +5443,12 @@ out geom qt;`;
 
   window.addEventListener('message', async event=>{
     if(event.origin!==location.origin||!event.data||typeof event.data.vc!=='string')return;
-    if(event.data.vc==='switchAeris'){
-      if(activeRole) await selectOuterTab('aeris');
-      return;
-    }
-    if(event.data.vc==='openWorkspaces'){
-      window.location.href='/portals';
-      return;
-    }
-    if(event.data.vc==='logout'){
-      stopComplaintRealtime();
-      try{localStorage.removeItem('vt');}catch(_){}
-      window.location.href='/';
-      return;
-    }
+    if(event.data.vc==='openWorkspaces'){window.location.href='/aeris';return;}
+    if(event.data.vc==='logout'){try{localStorage.removeItem('vt');}catch(_){}window.location.href='/';return;}
     if(event.data.vc!=='reauth'||!activeRole)return;
     try{localStorage.removeItem('vt');}catch(_){}
-    const user=await ensureUser(activeRole);
-    if(user){stateApi.user=user;await refreshAll({render:false});startComplaintRealtime();refreshComplaintOperations(false).catch(error=>console.warn('Complaint refresh unavailable:',error.message));Object.values(frameEls).forEach(f=>{if(f.src.includes('/demo'))f.src='/demo?embed=1';});}
+    const user=await loginModal(activeRole);
+    if(user){stateApi.user=user;await refreshAll({render:false});}
   });
 
   // Small defensive correction for the citizen Air Health card: preserve its UI, but never
@@ -5473,7 +5473,7 @@ out geom qt;`;
   // Map labels and active styles from state are updated after the original workspace renderer.
   // Server refresh intervals are started only after a successful sign-in.
   if (window.addEventListener) {
-    window.addEventListener('storage', e=>{if(e.key==='vt' && !e.newValue){stopComplaintRealtime();stateApi.user=null;updateBadge();}});
+    window.addEventListener('storage', e=>{if(e.key==='vt' && !e.newValue){stateApi.user=null;updateBadge();}});
   }
   updateBadge();
 })();
