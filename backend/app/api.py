@@ -96,6 +96,9 @@ def current_user(authorization: Optional[str] = Header(None)) -> dict:
     if not u or not u["active"]:
         raise ApiError(401, "User not found or inactive", "no_auth")
     if u["username"] == "judge_guest":
+        demo_enabled = os.getenv("AERIS_PUBLIC_DEMO_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        if not demo_enabled:
+            raise ApiError(401, "Public demo access is disabled", "demo_disabled")
         profile_key = payload.get("demo_profile") or "commander"
         profile = PUBLIC_DEMO_PROFILES.get(profile_key)
         if not profile:
@@ -202,7 +205,7 @@ class DemoLoginBody(BaseModel):
 @app.get("/api/auth/demo/profiles")
 def public_demo_profiles(portal: str = Query(...)):
     """List safe, pre-approved public demo views. No account directory is exposed."""
-    enabled = os.getenv("AERIS_PUBLIC_DEMO_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+    enabled = os.getenv("AERIS_PUBLIC_DEMO_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
     if not enabled:
         raise ApiError(404, "Public demo access is disabled", "demo_disabled")
     if portal not in {"commander", "inspector", "citizen"}:
@@ -218,7 +221,7 @@ def public_demo_profiles(portal: str = Query(...)):
 @app.post("/api/auth/demo")
 def public_demo_login(body: Optional[DemoLoginBody] = None):
     """Issue a restricted public judge token for the selected AERIS workspace/profile."""
-    enabled = os.getenv("AERIS_PUBLIC_DEMO_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+    enabled = os.getenv("AERIS_PUBLIC_DEMO_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
     if not enabled:
         raise ApiError(404, "Public demo access is disabled", "demo_disabled")
     portal = (body.portal if body else "commander").strip().lower()
@@ -876,7 +879,7 @@ def notifications(user=Depends(current_user)):
 @app.get("/api/notify/providers")
 def notify_providers(user=Depends(current_user)):
     require_role(user, *MGMT)
-    return NOTIFY.provider_status(check_connection=True)
+    return NOTIFY.provider_status()
 
 
 class CommanderAlertBody(BaseModel):
@@ -951,16 +954,14 @@ def _frontend_file(name: str):
 
 @app.get("/")
 def index():
-    """AERIS is the primary front door with the original intro, role workspaces,
-    live VayuCommand modules embedded in Commander, and a separate simulated Demo workspace.
-    Authentication is performed through the VayuCommand API login dialog."""
-    return _frontend_file("aeris.html")
+    """Send visitors to the credential-based sign-in page."""
+    return RedirectResponse(url="/login", status_code=307)
 
 
 @app.get("/login")
 def login_page():
-    """The secure sign-in dialog is part of the AERIS workspace."""
-    return RedirectResponse(url="/", status_code=307)
+    """Serve the credential-based sign-in page."""
+    return _frontend_file("login.html")
 
 
 @app.get("/assets/aeris-theme.css")
